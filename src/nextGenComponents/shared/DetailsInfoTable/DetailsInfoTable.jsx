@@ -19,7 +19,7 @@ such restriction.
 */
 import React from 'react'
 import PropTypes from 'prop-types'
-import { cn } from 'igz-controls/nextGenComponents'
+import { cn } from 'nextGenComponents'
 
 const EMPTY_VALUE_PLACEHOLDER = ''
 const LABEL_WIDTH = 'w-[200px]'

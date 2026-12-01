@@ -26,7 +26,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 const MAX_INLINE_LABELS = 2
 const ITEMS_SELECTED_SUFFIX = 'items selected'
 

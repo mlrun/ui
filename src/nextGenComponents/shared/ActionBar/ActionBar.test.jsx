@@ -35,7 +35,7 @@ vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn()
 }))
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   RefreshButton: ({ onClick }) => (
     <button data-testid="refresh-button" onClick={onClick}>
       Refresh

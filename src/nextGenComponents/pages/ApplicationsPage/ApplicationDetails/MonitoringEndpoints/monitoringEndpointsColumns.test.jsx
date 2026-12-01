@@ -57,7 +57,7 @@ MockTooltipContent.propTypes = {
   children: PropTypes.node.isRequired
 }
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   BadgeCell: () => <div data-testid="badge-cell" />,
   Tooltip: MockTooltip,
   TooltipTrigger: MockTooltipTrigger,

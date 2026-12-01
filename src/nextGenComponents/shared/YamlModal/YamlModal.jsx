@@ -22,13 +22,7 @@ import PropTypes from 'prop-types'
 import Prism from 'prismjs'
 import * as yaml from 'js-yaml'
 
-import {
-  Button,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle
-} from 'igz-controls/nextGenComponents'
+import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from 'nextGenComponents'
 import CloseIcon from 'igz-controls/images/close.svg?react'
 import { getValidYaml } from './yaml.utils'
 

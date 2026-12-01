@@ -51,7 +51,7 @@ vi.mock('igz-controls/utils/notification.util', () => ({
   showErrorNotification: vi.fn()
 }))
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   Loader: function MockLoader(props) {
     return (
       <div

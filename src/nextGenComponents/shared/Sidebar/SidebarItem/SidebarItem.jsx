@@ -20,7 +20,7 @@ such restriction.
 import { useEffect, useMemo, useRef } from 'react'
 import PropTypes from 'prop-types'
 import { Link, useMatch } from 'react-router'
-import { SidebarMenuButton, SidebarMenuItem, useSidebar } from 'igz-controls/nextGenComponents'
+import { SidebarMenuButton, SidebarMenuItem, useSidebar } from 'nextGenComponents'
 import { toTestId } from '../../../../utils/toTestId'
 
 const SidebarItem = ({

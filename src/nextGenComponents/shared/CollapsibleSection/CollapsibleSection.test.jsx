@@ -29,7 +29,7 @@ import CollapsibleSection from './CollapsibleSection'
 let mockOpen = false
 let mockOnOpenChange = vi.fn()
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   cn: (...args) => args.filter(Boolean).join(' '),
   Collapsible: ({ children, open, onOpenChange }) => {
     mockOpen = open

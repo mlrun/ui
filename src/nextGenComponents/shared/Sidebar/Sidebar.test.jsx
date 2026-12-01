@@ -27,7 +27,7 @@ import { getLinks, getFooterLinks } from './navbarList.util'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   Sidebar: ({ children, className, collapsible, ...rest }) => (
     <nav data-testid="sidebar" data-collapsible={collapsible} className={className} {...rest}>
       {children}

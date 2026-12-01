@@ -18,7 +18,7 @@ under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
 import PropTypes from 'prop-types'
-import { cn } from 'igz-controls/nextGenComponents'
+import { cn } from 'nextGenComponents'
 
 import NoData from '../../../../shared/NoData/NoData'
 import ExpandableRow from './ExpandableRow'

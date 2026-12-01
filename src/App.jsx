@@ -29,7 +29,7 @@ import 'prismjs/components/prism-json.min.js'
 import 'prismjs/components/prism-python.min.js'
 
 import { LoaderForSuspenseFallback } from 'igz-controls/components'
-import { TooltipProvider } from 'igz-controls/nextGenComponents'
+import { TooltipProvider } from 'nextGenComponents'
 import Header from './layout/Header/Header'
 import Notifications from './common/Notifications/Notifications'
 

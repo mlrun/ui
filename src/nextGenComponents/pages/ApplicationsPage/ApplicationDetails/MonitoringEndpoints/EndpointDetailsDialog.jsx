@@ -24,7 +24,7 @@ import { useParams } from 'react-router'
 import { isEmpty } from 'lodash-es'
 import PropTypes from 'prop-types'
 
-import { Loader } from 'igz-controls/nextGenComponents'
+import { Loader } from 'nextGenComponents'
 import Details from '../../../../../components/Details/Details'
 
 import {

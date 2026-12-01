@@ -29,7 +29,7 @@ import {
   SidebarMenuItem,
   SidebarMenuSub,
   useSidebar
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 import SidebarItem from '../SidebarItem'
 import { toTestId } from '../../../../utils/toTestId'
 

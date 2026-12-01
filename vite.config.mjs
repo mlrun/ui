@@ -140,10 +140,7 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
-        'igz-controls/nextGenComponents': path.resolve(
-          import.meta.dirname,
-          'src/igz-controls/nextGenComponents/index.ts'
-        ),
+        nextGenComponents: path.resolve(import.meta.dirname, 'src/nextGenComponents/index.ts'),
         'igz-controls/index.css': path.resolve(import.meta.dirname, 'src/igz-controls/index.scss'),
         'igz-controls': path.resolve(import.meta.dirname, 'src/igz-controls'),
         '@': path.resolve(import.meta.dirname, './src/nextGenComponents')

@@ -34,7 +34,7 @@ vi.mock('react-router', () => ({
 
 let mockSidebarOpen = true
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   Collapsible: ({ children, open, onOpenChange }) => (
     <div data-testid="collapsible" data-open={open} onClick={() => onOpenChange(!open)}>
       {children}

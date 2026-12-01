@@ -26,7 +26,7 @@ import {
   DialogBody,
   DialogTitle,
   Loader
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 
 const DetailsPopup = ({ open, onClose, title, isLoading = false, children }) => {
   return (

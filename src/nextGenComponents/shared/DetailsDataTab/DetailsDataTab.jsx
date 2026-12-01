@@ -19,7 +19,7 @@ such restriction.
 */
 import { useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
-import { DataTable, Loader } from 'igz-controls/nextGenComponents'
+import { DataTable, Loader } from 'nextGenComponents'
 
 import ActionBar from '../ActionBar/ActionBar'
 import NoData from '../NoData/NoData'

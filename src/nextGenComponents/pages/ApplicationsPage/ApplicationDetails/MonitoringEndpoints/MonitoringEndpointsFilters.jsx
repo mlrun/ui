@@ -19,7 +19,7 @@ such restriction.
 */
 import { useCallback, useMemo } from 'react'
 import PropTypes from 'prop-types'
-import { FilterPopover } from 'igz-controls/nextGenComponents'
+import { FilterPopover } from 'nextGenComponents'
 
 import { FILTER_ALL_OPTION_VALUE } from '../applicationDetails.constants'
 

@@ -24,7 +24,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 
 import ApplicationsPage from './ApplicationsPage'
 import { DEFAULT_UPDATED_SORTING } from './applications.constants'
-import { DataTable } from 'igz-controls/nextGenComponents'
+import { DataTable } from 'nextGenComponents'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -47,7 +47,7 @@ vi.mock('react-redux', () => ({
   )
 }))
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   DataTable: vi.fn(props => (
     <table data-testid="data-table">
       <tbody>

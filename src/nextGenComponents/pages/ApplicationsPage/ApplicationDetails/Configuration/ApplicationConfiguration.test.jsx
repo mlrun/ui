@@ -26,7 +26,7 @@ import ApplicationConfiguration from './ApplicationConfiguration'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   cn: (...args) => args.filter(Boolean).join(' '),
   DataTable: ({ data, columns }) => (
     <table data-testid="data-table">

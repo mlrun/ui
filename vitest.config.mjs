@@ -33,11 +33,8 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: 'igz-controls/nextGenComponents',
-        replacement: path.resolve(
-          import.meta.dirname,
-          'src/igz-controls/nextGenComponents/index.ts'
-        )
+        find: 'nextGenComponents',
+        replacement: path.resolve(import.meta.dirname, 'src/nextGenComponents/index.ts')
       },
       {
         find: 'igz-controls/index.css',

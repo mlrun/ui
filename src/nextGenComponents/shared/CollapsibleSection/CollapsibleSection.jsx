@@ -20,12 +20,7 @@ such restriction.
 import React, { useCallback, useState } from 'react'
 import PropTypes from 'prop-types'
 import { ChevronRight } from 'lucide-react'
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-  cn
-} from 'igz-controls/nextGenComponents'
+import { Collapsible, CollapsibleTrigger, CollapsibleContent, cn } from 'nextGenComponents'
 
 const CollapsibleSection = ({ title, defaultOpen = false, children, className = '' }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen)

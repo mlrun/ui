@@ -24,7 +24,6 @@
 
 @source './nextGenComponents';
 @source not './nextGenComponents/**/*.test.{js,jsx}';
-@source './igz-controls/nextGenComponents';
 
 @layer base {
   .ml-app,

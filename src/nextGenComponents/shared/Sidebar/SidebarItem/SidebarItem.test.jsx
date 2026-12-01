@@ -54,7 +54,7 @@ vi.mock('react-router', () => ({
   useMatch: pattern => mockMatch(pattern)
 }))
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   SidebarMenuButton: ({ children, isActive, asChild, className, ...rest }) =>
     asChild ? (
       <div data-testid="sidebar-menu-button" data-active={isActive} className={className} {...rest}>

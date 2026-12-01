@@ -26,7 +26,7 @@ import ApplicationCounters from './ApplicationCounters'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   StatsCard: props => (
     <div data-testid="stats-card" className={props.className}>
       {props.children}
