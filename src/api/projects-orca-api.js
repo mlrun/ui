@@ -17,7 +17,7 @@ illegal under applicable law, and the grant of the foregoing license
 under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
-import { iguazioHttpClient } from '../httpClient'
+import { iguazioHttpClient, mainHttpClientV2 } from '../httpClient'
 import {
   toOrcaCreatePayload,
   toOrcaStatePayload,
@@ -29,6 +29,15 @@ const EXECUTIONS_URL = '/v1/trackable-actions/executions'
 
 const readLeaderProject = project =>
   iguazioHttpClient.get(`${PROJECTS_URL}/${project}`).then(({ data }) => data)
+
+// TEMPORARY WORKAROUND (ML-13226): Orca ignores the deletion strategy and always cascades, so it never
+// answers 412 for a non-empty project. MLRun's `check` strategy only verifies that the project is
+// empty (without deleting it) and rejects with 412 otherwise, which triggers the confirmation dialog.
+// Delete this function together with its usage in `deleteProject` once Orca supports the strategy.
+const checkProjectIsEmptyInMlrun = project =>
+  mainHttpClientV2.delete(`/projects/${project}`, {
+    headers: { 'x-mlrun-deletion-strategy': 'check' }
+  })
 
 // Project mutations are served by the leader (Orca) rather than by MLRun. Each one answers 202 with
 // the project body, whose `status.opId` identifies the operation to track. Reads deliberately stay
@@ -43,12 +52,15 @@ export const orcaProjectMutations = {
   // TODO: Orca does not honour `x-mlrun-deletion-strategy` yet, so a non-empty project cannot be
   // refused and re-confirmed the way MLRun does. The header is sent already so that the existing
   // confirmation flow starts working unchanged once the leader adds support.
+  // (ML-13226) Remove `checkProjectIsEmptyInMlrun` and the `.then` below once Orca supports it.
   deleteProject: (project, deleteNonEmpty) =>
-    iguazioHttpClient.delete(`${PROJECTS_URL}/${project}`, {
-      headers: {
-        'x-mlrun-deletion-strategy': deleteNonEmpty ? 'cascade' : 'restricted'
-      }
-    }),
+    (deleteNonEmpty ? Promise.resolve() : checkProjectIsEmptyInMlrun(project)).then(() =>
+      iguazioHttpClient.delete(`${PROJECTS_URL}/${project}`, {
+        headers: {
+          'x-mlrun-deletion-strategy': deleteNonEmpty ? 'cascade' : 'restricted'
+        }
+      })
+    ),
   editProject: (projectName, data) =>
     iguazioHttpClient.put(`${PROJECTS_URL}/${projectName}`, toOrcaUpdatePayload(data)),
   updateProject: (projectName, data) =>
