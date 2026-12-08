@@ -22,6 +22,7 @@ import { forEach, groupBy, minBy } from 'lodash-es'
 
 import { membersActions } from '../../elements/MembersPopUp/membersReducer'
 
+import { FORBIDDEN_ERROR_STATUS_CODE } from 'igz-controls/constants'
 import {
   IS_MF_MODE,
   PROJECTS_SETTINGS_GENERAL_TAB,
@@ -248,6 +249,12 @@ export const isActiveUserProjectMember = (activeUser, members) => {
       (member.type === USER_GROUP_ROLE && Boolean(attributes?.user_group_ids?.has(member.id)))
   )
 }
+
+export const isProjectPoliciesAccessDenied = (error, activeUserPolicies) =>
+  error?.response?.status === FORBIDDEN_ERROR_STATUS_CODE &&
+  activeUserPolicies instanceof Set &&
+  !activeUserPolicies.has('System Admin') &&
+  !activeUserPolicies.has('Project Security Admin')
 
 export const isProjectMembersTabShown = (
   projectMembershipIsEnabled,

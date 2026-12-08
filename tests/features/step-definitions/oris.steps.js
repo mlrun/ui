@@ -31,11 +31,14 @@ import {
   enableOrisMode,
   getLeaderProject,
   getLeaderProjectMembers,
+  recordLeaderPolicyReads,
   recordLeaderProjectUpdates,
   transferLeaderProjectOwner,
   verifyOrisApiProxy
 } from '../common/actions/oris.actions.js'
 
+const NOTIFICATION = '#overlay_container .notification__body'
+const SETTINGS_TABS = '.content-menu__tab'
 const OWNER_NAME = '.settings__owner-row .row-name'
 const OWNER_SEARCH_INPUT = '.change-owner input'
 const DESCRIPTION_TEXTAREA = 'textarea#description'
@@ -62,6 +65,8 @@ Given('the app runs in ORIS mode', async function () {
 
   this.testContext.leaderUpdates = []
   recordLeaderProjectUpdates(this.page, this.testContext.leaderUpdates)
+  this.testContext.leaderPolicyReads = []
+  recordLeaderPolicyReads(this.page, this.testContext.leaderPolicyReads)
 })
 
 Given('{string} project is created on the leader by {string}', async function (project, owner) {
@@ -141,6 +146,48 @@ Then('{string} member is shown with the {string} role', async function (member, 
 Then('{string} member is not shown', async function (member) {
   await expect(getMemberRow(this.page, member)).toHaveCount(0)
 })
+
+const waitForPageToHandleResponses = async page => {
+  await waitForPageQuiet(page)
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300)))
+}
+
+Then('the project settings tabs are {string}', async function (tabs) {
+  await waitForPageToHandleResponses(this.page)
+  expect(await this.page.locator(SETTINGS_TABS).allInnerTexts(), 'The tabs shown').toEqual(
+    parseMembers(tabs)
+  )
+})
+
+Then('no notification is shown', async function () {
+  await waitForPageToHandleResponses(this.page)
+  expect(await this.page.locator(NOTIFICATION).allInnerTexts(), 'The notifications shown').toEqual(
+    []
+  )
+})
+
+Then(
+  'the leader answers the policies request of {string} project with {int}',
+  async function (project, status) {
+    const getStatuses = () =>
+      this.testContext.leaderPolicyReads
+        .filter(read => read.project === project)
+        .map(read => read.status)
+
+    await expect
+      .poll(() => getStatuses().length > 0, {
+        message: `No policies request of the "${project}" project: ${JSON.stringify(this.testContext.leaderPolicyReads)}`
+      })
+      .toBe(true)
+    await waitForPageToHandleResponses(this.page)
+    const statuses = getStatuses()
+
+    expect(
+      statuses.every(readStatus => readStatus === status),
+      `The policies requests of the "${project}" project answered with ${statuses}, expected ${status}`
+    ).toBe(true)
+  }
+)
 
 // The leader accepted the last update (202): its `prevOpId` was the op id the leader had (a stale one gets a 409), and
 // its owner is the given one (a stale owner would transfer the ownership back)

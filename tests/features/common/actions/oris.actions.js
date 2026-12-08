@@ -146,3 +146,16 @@ export const recordLeaderProjectUpdates = (page, updates) => {
     }
   })
 }
+
+export const recordLeaderPolicyReads = (page, reads) => {
+  page.on('response', response => {
+    const request = response.request()
+    const match = new URL(request.url()).pathname.match(
+      /\/oris-mlrun\/api\/v1\/authorization\/projects\/([^/]+)\/policies$/
+    )
+
+    if (match && request.method() === 'GET') {
+      reads.push({ project: decodeURIComponent(match[1]), status: response.status() })
+    }
+  })
+}

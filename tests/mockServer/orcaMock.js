@@ -285,6 +285,7 @@ function registerOrcaMock(
     // The leader assigns the requesting user as owner even when the body carries none, and every
     // later write requires one.
     project.spec.owner = req.body.owner ?? 'admin'
+    projectRoleMembers.delete(project.metadata.name)
     applyOrcaFields(project, req.body)
     projects.projects.push(project)
 
@@ -331,6 +332,7 @@ function registerOrcaMock(
       project.metadata.name = req.body.name ?? req.params.name
       project.metadata.created = new Date().toISOString()
       project.spec.owner = req.body.owner ?? 'admin'
+      projectRoleMembers.delete(project.metadata.name)
       applyOrcaFields(project, req.body)
       applyDesiredState(project, req.body)
       projects.projects.push(project)
@@ -379,6 +381,7 @@ function registerOrcaMock(
     if (!staysAfterDelete(project.metadata.name)) {
       remove(projects.projects, ({ metadata }) => metadata.name === req.params.name)
       remove(projectsSummary.project_summaries, ({ name }) => name === req.params.name)
+      projectRoleMembers.delete(req.params.name)
     }
 
     res.status(202).send(body)
@@ -507,6 +510,13 @@ function registerOrcaMock(
     if (!project) return
 
     const roleMembers = getRoleMembers(project)
+
+    if (!['owner', 'admin'].some(role => roleMembers.get(role).includes(ORIS_ACTIVE_USER))) {
+      res.status(403).send({
+        status: { errorMessage: 'Not allowed to read the project policies', statusCode: 403 }
+      })
+      return
+    }
 
     res.send({
       items: PROJECT_ROLES.map(({ role, displayName }) => ({
