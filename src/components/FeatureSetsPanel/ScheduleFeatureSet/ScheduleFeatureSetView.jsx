@@ -91,12 +91,8 @@ const ScheduleFeatureSetView = ({
       </div>
       <Button
         variant={PRIMARY_BUTTON}
-        label={
-          <>
-            <Schedule />
-            <span>Schedule </span>
-          </>
-        }
+        icon={<Schedule />}
+        label="Schedule"
         onClick={onSchedule}
         className="btn__schedule"
         disabled={isWeekDaysEmpty}
