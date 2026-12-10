@@ -89,3 +89,17 @@ Feature: Project lifecycle and settings in ORIS mode
             | Viewer  | admin,carol |
         Then "admin" member is shown with the "Admin" role
         Then "dave" member is not shown
+
+    @MLORIS
+    @passive
+    @smoke @sanity
+    Scenario: MLORIS005 - A user below Admin opens the project settings without a members error
+        * "oris-viewer-project" project is created on the leader by "bob"
+        * the leader adds members to "oris-viewer-project" project:
+            | role   | members |
+            | viewer | admin   |
+        When open the "general" tab of "oris-viewer-project" project settings
+        And wait load page
+        Then the leader answers the policies request of "oris-viewer-project" project with 403
+        And the project settings tabs are "General, Secrets"
+        And no notification is shown
