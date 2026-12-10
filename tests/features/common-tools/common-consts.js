@@ -579,7 +579,7 @@ export default {
     Archive_Project:
       'Archived projects continue to consume resources.To stop the project from consuming resources, delete its scheduled jobs and suspend its Nuclio functions.',
     Delete_Project_Confirm_Message:
-      /You are trying to delete the project "([^"]+)"\. Deleted projects cannot be restored/,
+      /Are you sure you want to delete project "([^"]+)"\? All resources associated with this project, in every service, will be permanently deleted and can't be recovered\./,
     Delete_Project:
       /You are trying to delete the non-empty project "([^"]+)"\. Deleting it will also delete all of its resources, such as jobs, artifacts, and features\./,
     Delete_Function:
