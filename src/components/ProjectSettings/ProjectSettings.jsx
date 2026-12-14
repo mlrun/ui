@@ -24,6 +24,7 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import ProjectSettingsGeneral from '../../elements/ProjectSettingsGeneral/ProjectSettingsGeneral'
 import ProjectSettingsMembers from '../../elements/ProjectSettingsMembers/ProjectSettingsMembers'
 import ProjectSettingsSecrets from '../../elements/ProjectSettingsSecrets/ProjectSettingsSecrets'
+import TrustedIssuersTab from '../../nextGenComponents/pages/ProjectSettings/TrustedIssuers/TrustedIssuersTab'
 import Breadcrumbs from '../../common/Breadcrumbs/Breadcrumbs'
 import ContentMenu from '../../elements/ContentMenu/ContentMenu'
 import { Button, ConfirmDialog, Loader } from 'igz-controls/components'
@@ -31,6 +32,7 @@ import { Button, ConfirmDialog, Loader } from 'igz-controls/components'
 import {
   generateMembers,
   isActiveUserProjectMember,
+  canManageTrustedIssuers,
   isProjectMembersTabShown,
   isProjectPoliciesAccessDenied,
   page,
@@ -48,7 +50,8 @@ import {
   COMPLETED_STATE,
   IS_MF_MODE,
   PROJECTS_SETTINGS_MEMBERS_TAB,
-  PROJECTS_SETTINGS_SECRETS_TAB
+  PROJECTS_SETTINGS_SECRETS_TAB,
+  PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB
 } from '../../constants'
 import { fetchProjects } from '../../reducers/projectReducer'
 import { onDeleteProject } from '../ProjectsPage/projects.util'
@@ -92,6 +95,11 @@ const ProjectSettings = () => {
 
   const projectMembersTabIsShown = useMemo(
     () => isProjectMembersTabShown(projectMembershipIsEnabled, userIsProjectOwner, membersState),
+    [userIsProjectOwner, membersState, projectMembershipIsEnabled]
+  )
+
+  const trustedIssuersCanBeManaged = useMemo(
+    () => canManageTrustedIssuers(projectMembershipIsEnabled, userIsProjectOwner, membersState),
     [userIsProjectOwner, membersState, projectMembershipIsEnabled]
   )
 
@@ -504,6 +512,8 @@ const ProjectSettings = () => {
             />
           ) : params.pageTab === PROJECTS_SETTINGS_SECRETS_TAB ? (
             <ProjectSettingsSecrets setNotification={setNotification} />
+          ) : params.pageTab === PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB ? (
+            <TrustedIssuersTab key={params.projectName} canManage={trustedIssuersCanBeManaged} />
           ) : (
             <ProjectSettingsGeneral
               changeOwnerCallback={changeOwnerCallback}

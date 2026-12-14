@@ -19,6 +19,7 @@ such restriction.
 */
 import React from 'react'
 import { Provider } from 'react-redux'
+import { TooltipProvider } from 'nextGenComponents'
 
 import 'igz-controls/scss/common.scss'
 import '../src/scss/main.scss'
@@ -30,14 +31,38 @@ import 'prismjs/components/prism-json.min.js'
 import 'prismjs/components/prism-python.min.js'
 
 import toolkitStore from '../src/store/toolkitStore'
+import { initPortalContainer } from '../src/utils/initPortalContainer'
 
-export const decorators = [
-  Story => (
-    <Provider store={toolkitStore}>
-      {/* `ml-app` and `mlrun-tw-scope` scope mlrun's styles and Tailwind utilities, as in App.jsx */}
-      <div className="ml-app mlrun-tw-scope">
+// As in the app (App.jsx): the nextGen popups (dialogs, menus, tooltips) render into a `.mlrun-tw-scope` root,
+// so they get the scoped Tailwind base styles
+initPortalContainer()
+
+// The nextGen tooltips need the provider, as on the app's nextGen pages. The body class of the standalone app
+// (index.html) sets the base font the popups inherit: only for these stories, the other ones keep the Storybook body
+const withNextGenScope = (Story, context) => {
+  const isNextGen = context.title.startsWith('NextGen/')
+
+  document.body.classList.toggle('mlrun-standalone', isNextGen)
+
+  return isNextGen ? (
+    <TooltipProvider>
+      <div style={{ padding: 16 }}>
         <Story />
       </div>
-    </Provider>
+    </TooltipProvider>
+  ) : (
+    <Story />
   )
-]
+}
+
+const withAppScope = Story => (
+  <Provider store={toolkitStore}>
+    {/* `ml-app` and `mlrun-tw-scope` scope mlrun's styles and Tailwind utilities, as in App.jsx */}
+    <div className="ml-app mlrun-tw-scope">
+      <Story />
+    </div>
+  </Provider>
+)
+
+// The last decorator is the outermost one
+export const decorators = [withNextGenScope, withAppScope]

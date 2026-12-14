@@ -387,6 +387,34 @@ const validationRules = {
     },
     secrets: {
       key: [generateRule.validCharacters('a-z A-Z 0-9 - _ .')]
+    },
+    trustedIssuer: {
+      // a Kubernetes DNS-1123 subdomain: the name is a ConfigMap key
+      name: [
+        generateRule.validCharacters('a-z 0-9 - .'),
+        generateRule.beginEndWith('a-z 0-9'),
+        generateRule.noConsecutiveCharacters('.. .- -.'),
+        generateRule.length({ max: 253 }),
+        generateRule.required()
+      ],
+      url: [
+        {
+          name: 'httpsUrl',
+          label: 'Must be an absolute https:// URL',
+          pattern: value => {
+            // a browser may accept a space in the host (Chromium encodes it as %20), the backend doesn't
+            if (/\s/.test(value.trim())) return false
+
+            try {
+              const url = new URL(value)
+
+              return url.protocol === 'https:' && Boolean(url.hostname)
+            } catch {
+              return false
+            }
+          }
+        }
+      ]
     }
   },
   nodeSelectors: {

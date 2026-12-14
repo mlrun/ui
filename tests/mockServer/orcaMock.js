@@ -30,10 +30,14 @@ such restriction.
  * Other behaviour: creating a project whose name is `deleting` returns 412 (ORIS-4776), and
  * updates reject fields the leader does not know.
  * A few ready-made test projects are seeded (see below).
+ *
+ * The MLRun trusted issuers routes (NUC-1061) are here too: who may manage them depends on the ORIS project roles.
  */
 
 import crypto from 'node:crypto'
 import { cloneDeep, isEmpty, isEqual, isPlainObject, random, remove } from 'lodash-es'
+
+import { boundArray, capCollectionSize } from './security.js'
 
 const DEFAULT_FAILURE_ERROR = 'simulated sync failure, retrying'
 
@@ -85,7 +89,8 @@ function getDeleteConflictBody(project) {
 }
 
 /**
- * Registers the leader's project and trackable-action routes on the mock server.
+ * Registers the leader's project and trackable-action routes on the mock server, and the MLRun trusted issuers routes,
+ * which depend on the ORIS project roles.
  * @param {Object} app - the express app.
  * @param {Object} deps - the mock's in-memory state and templates, shared with the MLRun routes.
  */
@@ -97,6 +102,7 @@ function registerOrcaMock(
     projects,
     projectsSummary,
     secretKeys,
+    trustedIssuers,
     projectTemplate,
     summuryTemplate,
     secretKeyTemplate
@@ -456,6 +462,7 @@ function registerOrcaMock(
       remove(projects.projects, ({ metadata }) => metadata.name === req.params.name)
       remove(projectsSummary.project_summaries, ({ name }) => name === req.params.name)
       projectRoleMembers.delete(req.params.name)
+      trustedIssuers.delete(req.params.name)
     }
 
     res.status(202).send(body)
@@ -767,6 +774,158 @@ function registerOrcaMock(
   })
 
   app.put(`${mlrunAPIIngress}/projects/:project`, storeMlrunProject)
+
+  // The trusted-issuers permission of the MLRun API (NUC-1057): only an Owner or an Admin of the project, here
+  // the active user's role in it. Anyone else gets the issuers' names only.
+  const canManageTrustedIssuers = projectName => {
+    const project = findProject(projectName)
+
+    if (!project) return false
+
+    const roleMembers = getRoleMembers(project)
+
+    return ['owner', 'admin'].some(role => roleMembers.get(role).includes(ORIS_ACTIVE_USER))
+  }
+
+  /* ====================== ORIS trusted issuers (MLRun API) ====================== */
+
+  // The trusted issuers of the MLRun API (NUC-1061): stored per project, `POST` creates an issuer or replaces the one
+  // with the same name (there is no PATCH), the list is an array. A caller who is not an Owner or an Admin of the project
+  // gets the names only. `used_by` is not part of the API: the mock keeps the functions that use an issuer here, and the
+  // Nuclio dashboard's counter answers from it (see getNuclioFunctions).
+  // The live IdP check is simulated: an issuer or JWKS URL containing this marker "can't be reached".
+  const UNREACHABLE_ISSUER_MARKER = 'unreachable'
+  // a Kubernetes DNS-1123 subdomain: the name is a ConfigMap key
+  const TRUSTED_ISSUER_NAME_PATTERN =
+    /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/
+  const TRUSTED_ISSUER_FIELDS = ['name', 'issuer_url', 'jwks_url', 'audiences', 'identity_claim']
+
+  const isHttpsUrl = value => {
+    try {
+      const url = new URL(value)
+
+      return url.protocol === 'https:' && Boolean(url.hostname)
+    } catch {
+      return false
+    }
+  }
+
+  const getTrustedIssuerUrlError = (field, value) => {
+    if (!isHttpsUrl(value)) {
+      return `MLRunInvalidArgumentError('Trusted issuer ${field} must be an https URL: ${field}=${value}')`
+    }
+
+    if (value.includes(UNREACHABLE_ISSUER_MARKER)) {
+      return `MLRunBadRequestError('Live issuer check failed: ${value} is unreachable')`
+    }
+
+    return null
+  }
+
+  // what the API returns of a stored issuer: the unset optional fields are null
+  const toTrustedIssuerResponse = (issuer, fullAccess) =>
+    fullAccess
+      ? {
+          name: issuer.name,
+          issuer_url: issuer.issuer_url,
+          jwks_url: issuer.jwks_url ?? null,
+          audiences: issuer.audiences?.length ? issuer.audiences : null,
+          identity_claim: issuer.identity_claim ?? null
+        }
+      : {
+          name: issuer.name,
+          issuer_url: null,
+          jwks_url: null,
+          audiences: null,
+          identity_claim: null
+        }
+
+  // The mock has no users but the active one. A test that plays another user, e.g. the owner who added the issuers
+  // that a member then reads, sends this header on the store and delete calls.
+  const ACT_AS_ISSUERS_MANAGER_HEADER = 'x-mock-act-as-trusted-issuers-manager'
+
+  const canChangeTrustedIssuers = req =>
+    req.get(ACT_AS_ISSUERS_MANAGER_HEADER) === 'true' || canManageTrustedIssuers(req.params.project)
+
+  const sendTrustedIssuersForbidden = res =>
+    res.status(403).send({
+      detail: "MLRunAccessDeniedError('Not allowed to change the trusted issuers of the project')"
+    })
+
+  function getTrustedIssuers(req, res) {
+    const fullAccess = canManageTrustedIssuers(req.params.project)
+
+    res.send(
+      (trustedIssuers.get(req.params.project) ?? [])
+        .toSorted((first, second) => first.name.localeCompare(second.name))
+        .map(issuer => toTrustedIssuerResponse(issuer, fullAccess))
+    )
+  }
+
+  function storeTrustedIssuer(req, res) {
+    if (!canChangeTrustedIssuers(req)) {
+      return sendTrustedIssuersForbidden(res)
+    }
+
+    const { name, issuer_url: issuerUrl, jwks_url: jwksUrl } = req.body ?? {}
+    const projectIssuers = trustedIssuers.get(req.params.project) ?? []
+    const detail =
+      typeof name !== 'string' || !TRUSTED_ISSUER_NAME_PATTERN.test(name) || name.length > 253
+        ? `MLRunInvalidArgumentError('Field "trusted_issuer.name" is malformed. ${name} does not match required pattern')`
+        : !issuerUrl
+          ? "MLRunInvalidArgumentError('Trusted issuer issuer_url is required')"
+          : getTrustedIssuerUrlError('issuer_url', issuerUrl) ||
+            (jwksUrl ? getTrustedIssuerUrlError('jwks_url', jwksUrl) : null)
+
+    if (detail) {
+      return res.status(400).send({ detail })
+    }
+
+    const issuer = {
+      ...Object.fromEntries(TRUSTED_ISSUER_FIELDS.map(field => [field, req.body[field]])),
+      audiences: Array.isArray(req.body.audiences) ? boundArray(req.body.audiences) : [],
+      // not part of the API, kept when the issuer is replaced
+      used_by: projectIssuers.find(projectIssuer => projectIssuer.name === name)?.used_by ?? []
+    }
+
+    remove(projectIssuers, projectIssuer => projectIssuer.name === name)
+    projectIssuers.push(issuer)
+    capCollectionSize(projectIssuers)
+    trustedIssuers.set(req.params.project, projectIssuers)
+
+    res.status(201).send('')
+  }
+
+  function deleteTrustedIssuer(req, res) {
+    if (!canChangeTrustedIssuers(req)) {
+      return sendTrustedIssuersForbidden(res)
+    }
+
+    const projectIssuers = trustedIssuers.get(req.params.project) ?? []
+    const issuer = projectIssuers.find(projectIssuer => projectIssuer.name === req.params.name)
+
+    if (!issuer) {
+      return res.status(404).send({
+        detail: `MLRunNotFoundError('Trusted issuer not found: project=${req.params.project}, name=${req.params.name}')`
+      })
+    }
+
+    // the check of the real API asks the Nuclio dashboard for the number of the functions that use the issuer
+    if (issuer.used_by.length > 0) {
+      return res.status(409).send({
+        detail: `MLRunConflictError('Trusted issuer "${issuer.name}" is used by ${issuer.used_by.length} function${issuer.used_by.length === 1 ? '' : 's'}')`
+      })
+    }
+
+    remove(projectIssuers, projectIssuer => projectIssuer.name === req.params.name)
+    res.status(204).send('')
+  }
+
+  app.get(`${mlrunAPIIngress}/projects/:project/trusted-issuers`, getTrustedIssuers)
+  app.post(`${mlrunAPIIngress}/projects/:project/trusted-issuers`, storeTrustedIssuer)
+  app.delete(`${mlrunAPIIngress}/projects/:project/trusted-issuers/:name`, deleteTrustedIssuer)
+
+  /* ==================== end ORIS trusted issuers (MLRun API) ==================== */
 }
 
 export { registerOrcaMock }

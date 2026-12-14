@@ -1,30 +1,26 @@
 import { type ReactNode } from 'react'
+import { type VariantProps } from 'class-variance-authority'
 
 import { cn } from '../../lib/utils'
-import { getBadgeColor } from './badge.utils'
+import { badgeVariants } from './badgeVariants'
 
-export type BadgeProps = {
+export type BadgeProps = VariantProps<typeof badgeVariants> & {
   label: string
   className?: string
   children?: ReactNode
+  'data-testid'?: string
 }
 
-const Badge = ({ label, className, children }: BadgeProps) => {
-  const color = getBadgeColor()
-
-  return (
-    <span
-      data-testid="badge"
-      className={cn(
-        'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap leading-normal',
-        color.bg,
-        color.text,
-        className
-      )}
-    >
-      {children ?? label}
-    </span>
-  )
-}
+const Badge = ({
+  label,
+  className,
+  children,
+  variant,
+  'data-testid': testId = 'badge'
+}: BadgeProps) => (
+  <span data-testid={testId} className={cn(badgeVariants({ variant }), className)}>
+    {children ?? label}
+  </span>
+)
 
 export default Badge

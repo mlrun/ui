@@ -7,14 +7,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 import { cn } from '../lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:border disabled:bg-white disabled:text-igz-gray disabled:[&_svg]:text-igz-secondary [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed aria-disabled:cursor-not-allowed disabled:border disabled:bg-white disabled:text-igz-gray disabled:[&_svg]:text-igz-secondary [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         default:
           'bg-primary text-primary-foreground hover:bg-primary/90 min-w-[100px] disabled:border-primary',
+        // the danger red of the app (igz-controls `$amaranth`)
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:border-destructive',
+          'bg-igz-danger text-white hover:bg-igz-danger/90 min-w-[100px] disabled:border-igz-danger',
         outline:
           'border border-input bg-background hover:bg-accent hover:text-accent-foreground disabled:border-background',
         secondary:

@@ -56,6 +56,9 @@ jobs:
       - name: Verifying Formatting
         run: npm run format:check
 
+      - name: Verifying Types
+        run: npm run typecheck
+
       - name: Verifying unused code and dependencies (Knip)
         run: npm run knip
 

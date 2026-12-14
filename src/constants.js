@@ -25,18 +25,22 @@ import {
 
 /*=========== GENERAL =============*/
 
-// Detected at runtime rather than baked in at build time: the igz4-ui host sets
+// In MF it is detected at runtime rather than baked in at build time: the igz4-ui host sets
 // window.mlrunConfig synchronously before it ever imports this app's exposed
 // Module Federation modules (./loadRemoteConfig, ./app), so by the time this
 // module graph is first evaluated under MF, window.mlrunConfig is already
 // populated. In the standalone entry (index.jsx), this module also evaluates
 // before the async loadRemoteConfig() fetch resolves, so it correctly reads as
 // "not MF" here regardless of that later, unrelated config fetch.
+// For local development only, VITE_ORIS_MODE=true (e.g. in .env.development) makes the standalone app run in ORIS
+// mode too: IS_MF_MODE then means "ORIS mode" (empty PUBLIC_URL, the MF-only paths on). It is baked in at build time
+// and never set for production or the e2e build (tests/config.js pins it to 'false').
 export const IS_MF_MODE =
-  typeof window !== 'undefined' &&
-  window.mlrunConfig !== undefined &&
-  window.mlrunConfig !== null &&
-  Object.keys(window.mlrunConfig).length > 0
+  import.meta.env.VITE_ORIS_MODE === 'true' ||
+  (typeof window !== 'undefined' &&
+    window.mlrunConfig !== undefined &&
+    window.mlrunConfig !== null &&
+    Object.keys(window.mlrunConfig).length > 0)
 
 export const PUBLIC_URL = IS_MF_MODE ? '' : import.meta.env.VITE_PUBLIC_URL
 
@@ -114,6 +118,7 @@ export const PROJECTS_SETTINGS_PAGE_PATH = 'settings'
 export const PROJECTS_SETTINGS_GENERAL_TAB = 'general'
 export const PROJECTS_SETTINGS_MEMBERS_TAB = 'members'
 export const PROJECTS_SETTINGS_SECRETS_TAB = 'secrets'
+export const PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB = 'trusted-issuers'
 
 export const INACTIVE_JOBS_TAB = 'monitor'
 export const JOBS_PAGE = 'JOBS'

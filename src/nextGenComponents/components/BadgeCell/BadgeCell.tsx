@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import Badge, { getBadgeColor } from '../Badge'
+import Badge, { badgeVariants, type BadgeProps } from '../Badge'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
-import { cn } from '../../lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '../../lib/utils'
 
 export type BadgeItem = {
   key: string
@@ -14,10 +14,17 @@ export type BadgeCellProps = {
   delimiter?: string
   maxVisible?: number
   className?: string
+  /** The look of the badges, see Badge (`default` - colored, `neutral` - gray) */
+  variant?: BadgeVariant
 }
 
-const badgeColor = getBadgeColor()
-const OVERFLOW_BADGE_WIDTH = 36
+type BadgeVariant = Extract<BadgeProps['variant'], 'default' | 'neutral'>
+
+// the room kept for the "+N" button, as wide as its font makes it (up to "+99")
+const OVERFLOW_BADGE_WIDTH: Record<NonNullable<BadgeVariant>, number> = {
+  default: 36,
+  neutral: 44
+}
 const BADGE_GAP = 4
 
 const formatLabel = (badge: BadgeItem, delimiter: string) => {
@@ -25,12 +32,20 @@ const formatLabel = (badge: BadgeItem, delimiter: string) => {
   return `${badge.key}${delimiter}${badge.value}`
 }
 
-const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCellProps) => {
+const BadgeCell = ({
+  badges,
+  delimiter = ':',
+  maxVisible,
+  className,
+  variant = 'default'
+}: BadgeCellProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const lastThrottleCallRef = useRef(0)
   const throttleTimeoutIdRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visibleCount, setVisibleCount] = useState(badges.length)
+
+  const isNeutral = variant === 'neutral'
 
   const calculateVisibleCount = useCallback(() => {
     const container = containerRef.current
@@ -52,7 +67,7 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
       const badgeWidth = (badgeElements[i] as HTMLElement).offsetWidth + BADGE_GAP
       const needsOverflow = i < badges.length - 1
       const availableWidth = needsOverflow
-        ? containerWidth - OVERFLOW_BADGE_WIDTH - BADGE_GAP
+        ? containerWidth - OVERFLOW_BADGE_WIDTH[variant] - BADGE_GAP
         : containerWidth
 
       if (totalWidth + badgeWidth <= availableWidth) {
@@ -64,7 +79,7 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
     }
 
     setVisibleCount(Math.max(count, 0))
-  }, [badges.length, maxVisible])
+  }, [badges.length, maxVisible, variant])
 
   const cancelThrottledCalculate = useCallback(() => {
     if (throttleTimeoutIdRef.current) {
@@ -89,6 +104,10 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
     }
   }, [calculateVisibleCount])
 
+  // the observer measures when it starts: it starts again when the labels change in a container that kept its width
+  // (e.g. an edited row)
+  const badgesKey = badges.map(badge => formatLabel(badge, delimiter)).join('\n')
+
   useEffect(() => {
     const observer = new ResizeObserver(throttledCalculate)
     if (containerRef.current) {
@@ -99,7 +118,7 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
       observer.disconnect()
       cancelThrottledCalculate()
     }
-  }, [calculateVisibleCount, throttledCalculate, cancelThrottledCalculate])
+  }, [badgesKey, calculateVisibleCount, throttledCalculate, cancelThrottledCalculate])
 
   if (badges.length === 0) {
     return null
@@ -121,12 +140,20 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
         className="absolute top-0 left-0 flex items-center gap-1 invisible pointer-events-none whitespace-nowrap"
       >
         {badges.map((badge, index) => (
-          <Badge key={`measure-${badge.key}-${index}`} label={formatLabel(badge, delimiter)} />
+          <Badge
+            key={`measure-${badge.key}-${index}`}
+            label={formatLabel(badge, delimiter)}
+            variant={variant}
+          />
         ))}
       </div>
 
       {visibleBadges.map((badge, index) => (
-        <Badge key={`${badge.key}-${index}`} label={formatLabel(badge, delimiter)} />
+        <Badge
+          key={`${badge.key}-${index}`}
+          label={formatLabel(badge, delimiter)}
+          variant={variant}
+        />
       ))}
 
       {hiddenCount > 0 && (
@@ -134,11 +161,13 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
           <PopoverTrigger asChild>
             <button
               type="button"
+              // the accessible name keeps the visible text (the `default` one is unchanged: no label)
+              aria-label={isNeutral ? `+${hiddenCount} more` : undefined}
               data-testid="badge-cell-overflow"
               className={cn(
-                'inline-flex items-center justify-center rounded px-2 py-0.5 text-xs font-medium cursor-pointer whitespace-nowrap border-0',
-                badgeColor.bg,
-                badgeColor.text
+                badgeVariants({ variant }),
+                'justify-center cursor-pointer border-0',
+                isNeutral && FOCUS_RING_CLASSES
               )}
             >
               +{hiddenCount}
@@ -147,17 +176,23 @@ const BadgeCell = ({ badges, delimiter = ':', maxVisible, className }: BadgeCell
           <PopoverContent
             side="top"
             align="start"
-            className="w-auto max-h-[200px] overflow-y-auto p-2 bg-white text-igz-primary border border-igz-gray-light"
+            className={cn(
+              'w-auto max-h-[200px] overflow-y-auto p-2 bg-white text-igz-primary border border-igz-gray-light',
+              isNeutral && 'max-w-[min(360px,90vw)]'
+            )}
+            data-testid="badge-cell-hidden-badges"
           >
-            <div className="flex flex-col gap-1.5">
+            <div className={cn('flex flex-col gap-1.5', isNeutral && 'items-start')}>
               {hiddenBadges.map((badge, index) => (
                 <span
                   key={`hidden-${badge.key}-${index}`}
+                  // the neutral chips are truncated: the title shows the whole value
+                  title={isNeutral ? formatLabel(badge, delimiter) : undefined}
                   className={cn(
-                    'inline-flex rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap',
-                    badgeColor.bg,
-                    badgeColor.text
+                    badgeVariants({ variant }),
+                    isNeutral && 'block max-w-full truncate'
                   )}
+                  data-testid="badge-cell-hidden-badge"
                 >
                   {formatLabel(badge, delimiter)}
                 </span>

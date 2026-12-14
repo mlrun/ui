@@ -37,6 +37,9 @@ export default {
         // ── igz design-system tokens — backed by CSS variables so they can be
         //    overridden at runtime without rebuilding the stylesheet. ──────────
         igz: {
+          danger: 'var(--igz-danger, #EA336A)',
+          'warning-bg': 'var(--igz-warning-bg, #FEEFC3)',
+          'warning-text': 'var(--igz-warning-text, #796C44)',
           'light-purple': 'var(--igz-light-purple, #869CFF)',
           purple: 'var(--igz-purple, #5f52cc)',
           'dark-purple': 'var(--igz-dark-purple, #5f52cc)',

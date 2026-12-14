@@ -29,6 +29,7 @@ import {
   PROJECTS_SETTINGS_PAGE,
   PROJECTS_SETTINGS_MEMBERS_TAB,
   PROJECTS_SETTINGS_SECRETS_TAB,
+  PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB,
   OWNER_ROLE,
   USER_ROLE,
   USER_GROUP_ROLE,
@@ -40,6 +41,7 @@ import {
 } from '../../constants'
 
 import Settings from 'igz-controls/images/settings.svg?react'
+import Key from 'igz-controls/images/key.svg?react'
 import Secrets from 'igz-controls/images/lock-icon.svg?react'
 import User from 'igz-controls/images/user.svg?react'
 import Users from 'igz-controls/images/users.svg?react'
@@ -60,13 +62,20 @@ export const tabs = projectMembershipIsEnabled => [
     id: PROJECTS_SETTINGS_SECRETS_TAB,
     label: 'Secrets',
     icon: <Secrets />
+  },
+  {
+    id: PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB,
+    label: 'Trusted issuers',
+    icon: <Key />,
+    hidden: !IS_MF_MODE
   }
 ]
 
 export const validTabs = [
   PROJECTS_SETTINGS_GENERAL_TAB,
   PROJECTS_SETTINGS_MEMBERS_TAB,
-  PROJECTS_SETTINGS_SECRETS_TAB
+  PROJECTS_SETTINGS_SECRETS_TAB,
+  ...(IS_MF_MODE ? [PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB] : [])
 ]
 
 export const page = PROJECTS_SETTINGS_PAGE
@@ -256,38 +265,58 @@ export const isProjectPoliciesAccessDenied = (error, activeUserPolicies) =>
   !activeUserPolicies.has('System Admin') &&
   !activeUserPolicies.has('Project Security Admin')
 
+const isActiveUserProjectAdmin = ({ activeUser, members }) => {
+  if (IS_MF_MODE) {
+    const activeUsername = activeUser.data?.attributes?.username
+
+    return members.some(
+      member =>
+        member.role === ADMIN_ROLE &&
+        (member.id === activeUsername ||
+          (member.type === USER_GROUP_ROLE &&
+            activeUser.data?.attributes?.user_group_ids?.has(member.id)))
+    )
+  }
+
+  return members.some(
+    member =>
+      member.role === ADMIN_ROLE &&
+      (member.id === activeUser.data?.id ||
+        (member.type === USER_GROUP_ROLE &&
+          activeUser.data?.relationships?.user_groups?.data?.some?.(
+            group => group.id === member.id
+          )))
+  )
+}
+
 export const isProjectMembersTabShown = (
   projectMembershipIsEnabled,
   userIsProjectOwner,
-  { activeUser, members }
+  membersState
 ) => {
   if (!projectMembershipIsEnabled) {
     return false
   }
 
   const userIsProjectSecurityAdmin =
-    activeUser.data?.attributes?.user_policies_collection?.has('Project Security Admin') ?? false
+    membersState.activeUser.data?.attributes?.user_policies_collection?.has(
+      'Project Security Admin'
+    ) ?? false
 
-  const userIsAdmin = IS_MF_MODE
-    ? (() => {
-        const activeUsername = activeUser.data?.attributes?.username
-        return members.some(
-          member =>
-            member.role === ADMIN_ROLE &&
-            (member.id === activeUsername ||
-              (member.type === USER_GROUP_ROLE &&
-                activeUser.data?.attributes?.user_group_ids?.has(member.id)))
-        )
-      })()
-    : members.some(
-        member =>
-          member.role === ADMIN_ROLE &&
-          (member.id === activeUser.data?.id ||
-            (member.type === USER_GROUP_ROLE &&
-              activeUser.data?.relationships?.user_groups?.data?.some?.(
-                group => group.id === member.id
-              )))
-      )
+  return userIsProjectOwner || isActiveUserProjectAdmin(membersState) || userIsProjectSecurityAdmin
+}
 
-  return userIsProjectOwner || userIsAdmin || userIsProjectSecurityAdmin
+// Only the project Owner and Admin can change trusted issuers (the backend grants the
+// trusted-issuers permission to these two roles only). Without membership data there is
+// nothing to decide on, so the backend's 403 is the guard, as on the Secrets tab.
+export const canManageTrustedIssuers = (
+  projectMembershipIsEnabled,
+  userIsProjectOwner,
+  membersState
+) => {
+  if (!projectMembershipIsEnabled) {
+    return true
+  }
+
+  return userIsProjectOwner || isActiveUserProjectAdmin(membersState)
 }

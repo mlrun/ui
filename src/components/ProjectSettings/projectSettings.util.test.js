@@ -20,12 +20,15 @@ such restriction.
 import { describe, it, expect, vi } from 'vitest'
 
 import {
+  canManageTrustedIssuers,
   generateMembers,
   getHighestRole,
   getMemberDisplayName,
   isActiveUserProjectMember,
   isProjectMembersTabShown,
-  isProjectPoliciesAccessDenied
+  isProjectPoliciesAccessDenied,
+  tabs,
+  validTabs
 } from './projectSettings.util'
 import { membersActions } from '../../elements/MembersPopUp/membersReducer'
 
@@ -288,5 +291,54 @@ describe('getMemberDisplayName', () => {
 
   it('returns the username for a user', () => {
     expect(getMemberDisplayName({ id: 'admin', name: 'admin' })).toBe('admin')
+  })
+})
+
+describe('canManageTrustedIssuers (MF mode)', () => {
+  it('lets the project owner manage issuers', () => {
+    expect(canManageTrustedIssuers(true, true, buildState({ members: [] }))).toBe(true)
+  })
+
+  it('lets a direct Admin manage issuers', () => {
+    const state = buildState({ members: [{ id: 'userx', type: 'user', role: 'Admin' }] })
+
+    expect(canManageTrustedIssuers(true, false, state)).toBe(true)
+  })
+
+  it('lets a member of an Admin group manage issuers', () => {
+    const state = buildState({
+      groupIds: ['group-uuid'],
+      members: [{ id: 'group-uuid', type: 'user_group', role: 'Admin' }]
+    })
+
+    expect(canManageTrustedIssuers(true, false, state)).toBe(true)
+  })
+
+  it.each(['Editor', 'Builder', 'Curator', 'Viewer'])('makes the tab read-only for %s', role => {
+    const state = buildState({ members: [{ id: 'userx', type: 'user', role }] })
+
+    expect(canManageTrustedIssuers(true, false, state)).toBe(false)
+  })
+
+  it('does not let a Project Security Admin manage issuers', () => {
+    const state = buildState({ members: [] })
+
+    state.activeUser.data.attributes.user_policies_collection.add('Project Security Admin')
+
+    expect(canManageTrustedIssuers(true, false, state)).toBe(false)
+    expect(isProjectMembersTabShown(true, false, state)).toBe(true)
+  })
+
+  it('leaves the decision to the backend when project membership is disabled', () => {
+    expect(canManageTrustedIssuers(false, false, buildState({ members: [] }))).toBe(true)
+  })
+})
+
+describe('Trusted issuers tab (MF mode)', () => {
+  it('is shown and is a valid tab', () => {
+    const trustedIssuersTab = tabs(true).find(tab => tab.id === 'trusted-issuers')
+
+    expect(trustedIssuersTab).toMatchObject({ label: 'Trusted issuers', hidden: false })
+    expect(validTabs).toContain('trusted-issuers')
   })
 })

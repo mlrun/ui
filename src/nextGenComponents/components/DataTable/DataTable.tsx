@@ -12,7 +12,7 @@ import SortArrow from 'igz-controls/images/sort-arrow.svg?react'
 import DetailsPanel from '../DetailsPanel'
 import EllipsisTooltip from '../EllipsisTooltip'
 import PaginationControls, { PaginationConfig } from '../PaginationControls'
-import { RowActions, ActionMenuItem } from '../RowActions'
+import { RowActions, ActionMenuItem, type RowActionsDisplay } from '../RowActions'
 import {
   DATATABLE_TEXT,
   ESTIMATED_ROW_HEIGHT,
@@ -20,12 +20,23 @@ import {
   SORT_DIRECTION
 } from '../../constants'
 import { useClickOutside } from '../../hooks/useClickOutside'
-import { cn } from '../../lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '../../lib/utils'
 
 import createCheckboxColumn from './checkboxColumn'
 import { type DataTableFeatures } from './dataTableFeatures'
 import { getColumnSize, getColumnWidthCalculator, getVirtualPadding } from './DataTable.utils'
 import { useDataTable, useVirtualizer } from './useDataTable'
+
+// The `plain` header row: the light purple at 20% over white (opaque, the rows scroll under the sticky header)
+const PLAIN_HEADER_CELL_CLASSES =
+  'bg-[#E7EBFF] text-sm font-bold leading-6 text-igz-primary first:rounded-l last:rounded-r'
+
+// the `aria-sort` of a sortable header, by its sort direction
+const ARIA_SORT = {
+  [SORT_DIRECTION.ASC]: 'ascending',
+  [SORT_DIRECTION.DESC]: 'descending',
+  none: 'none'
+} as const
 
 export type DetailsPanelConfig<TData extends RowData> = {
   content: ComponentType<TData>
@@ -41,6 +52,8 @@ export type CheckboxSelectionConfig = {
   onRowSelectionChange: (state: RowSelectionState) => void
 }
 
+export type DataTableVariant = 'default' | 'plain'
+
 export type DataTableProps<TData extends RowData> = {
   className?: string
   data: TData[]
@@ -48,6 +61,13 @@ export type DataTableProps<TData extends RowData> = {
   initialSorting?: SortingState
   pagination?: PaginationConfig
   rowActions?: (row: TData) => ActionMenuItem[]
+  /** How the row actions are shown, see RowActions */
+  rowActionsDisplay?: RowActionsDisplay
+  /**
+   * `default` - a framed table (a border around it and its header row), `plain` - no frame: a tinted header row and a
+   * divider under every row
+   */
+  variant?: DataTableVariant
   detailsPanel?: DetailsPanelConfig<TData>
   checkboxSelection?: CheckboxSelectionConfig
 }
@@ -59,9 +79,12 @@ const DataTable = <TData extends RowData>({
   initialSorting = [],
   pagination,
   rowActions,
+  rowActionsDisplay = 'menu',
+  variant = 'default',
   detailsPanel,
   checkboxSelection
 }: Readonly<DataTableProps<TData>>) => {
+  const isPlain = variant === 'plain'
   const { selectedRow, onRowSelect, onRowClose } = detailsPanel ?? {}
   const tableContainerRef = useRef<HTMLDivElement>(null)
   const wrapperRef = useClickOutside(selectedRow ? onRowClose : undefined)
@@ -134,14 +157,23 @@ const DataTable = <TData extends RowData>({
       >
         <div
           ref={tableContainerRef}
-          className={cn('overflow-auto rounded-lg border border-solid border-border', className)}
+          className={cn(
+            'overflow-auto',
+            !isPlain && 'rounded-lg border border-solid border-border',
+            className
+          )}
         >
           <table className="w-full border-collapse table-fixed">
             <thead>
               {table.getHeaderGroups().map(headerGroup => (
                 <tr
                   key={headerGroup.id}
-                  className="sticky top-0 z-10 border border-solid border-border bg-white shadow-[0_1px_0_0_#eee]"
+                  className={cn(
+                    'sticky top-0 z-10',
+                    isPlain
+                      ? 'bg-white'
+                      : 'border border-solid border-border bg-white shadow-[0_1px_0_0_#eee]'
+                  )}
                   data-testid="data-table-header-row"
                 >
                   {headerGroup.headers.map((header, headerIndex) => {
@@ -149,10 +181,16 @@ const DataTable = <TData extends RowData>({
                     const isFirstDataColumn = checkboxSelection
                       ? headerIndex === 1
                       : headerIndex === 0
+                    const sortDirection = header.column.getIsSorted()
                     return (
                       <th
                         key={header.id}
                         colSpan={header.colSpan}
+                        aria-sort={
+                          !isCheckboxColumn && header.column.getCanSort()
+                            ? ARIA_SORT[sortDirection || 'none']
+                            : undefined
+                        }
                         style={getColumnSize(
                           isCheckboxColumn,
                           isFirstDataColumn,
@@ -160,7 +198,10 @@ const DataTable = <TData extends RowData>({
                           getColumnWidth
                         )}
                         className={cn(
-                          'relative px-4 py-2 text-left text-[15px] leading-6 text-[#7F7989] border-b border-[#eee] whitespace-nowrap',
+                          'relative px-4 py-2 text-left whitespace-nowrap',
+                          isPlain
+                            ? PLAIN_HEADER_CELL_CLASSES
+                            : 'text-[15px] leading-6 text-[#7F7989] border-b border-[#eee]',
                           isFirstDataColumn && 'w-[250px] pr-[10px]',
                           isCheckboxColumn && 'w-12 px-3'
                         )}
@@ -175,8 +216,13 @@ const DataTable = <TData extends RowData>({
                               onClick={header.column.getToggleSortingHandler()}
                               disabled={!header.column.getCanSort()}
                               className={cn(
-                                'inline-flex items-center gap-2 w-full bg-transparent border-0 py-1 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b9d4ff] focus-visible:outline-offset-2 rounded disabled:cursor-default font-normal',
-                                header.column.getIsSorted() && 'font-bold'
+                                'inline-flex items-center gap-2 w-full bg-transparent border-0 py-1 cursor-pointer rounded disabled:cursor-default',
+                                FOCUS_RING_CLASSES,
+                                isPlain || header.column.getIsSorted()
+                                  ? 'font-bold'
+                                  : 'font-normal',
+                                // a column that can't be sorted keeps the header color, not the browser's gray
+                                isPlain && 'disabled:text-inherit'
                               )}
                               data-testid={`data-table-header-button-${header.column.columnDef.header}`}
                             >
@@ -206,7 +252,11 @@ const DataTable = <TData extends RowData>({
                   })}
                   {rowActions && (
                     <th
-                      className="w-12 p-0 border-b border-[#eee]"
+                      className={cn(
+                        'p-0',
+                        isPlain ? PLAIN_HEADER_CELL_CLASSES : 'border-b border-[#eee]',
+                        rowActionsDisplay === 'inline' ? 'w-24' : 'w-12'
+                      )}
                       data-testid="data-table-header-actions"
                     />
                   )}
@@ -240,7 +290,8 @@ const DataTable = <TData extends RowData>({
                         ref={rowVirtualizer.measureElement}
                         data-index={virtualRow.index}
                         className={cn(
-                          'group hover:bg-igz-accent-hover h-12 border-solid border-0 border-b border-border last:border-none',
+                          'group hover:bg-igz-accent-hover border-solid border-0 border-b border-border',
+                          isPlain ? 'h-[52px]' : 'h-12 last:border-none',
                           detailsPanel && 'cursor-pointer',
                           row.getIsSelected() && 'bg-[#f2f7ff]'
                         )}
@@ -296,7 +347,10 @@ const DataTable = <TData extends RowData>({
                             data-testid={`data-table-actions-cell-${row.id}`}
                             onClick={e => e.stopPropagation()}
                           >
-                            <RowActions actions={rowActions(row.original)} />
+                            <RowActions
+                              actions={rowActions(row.original)}
+                              display={rowActionsDisplay}
+                            />
                           </td>
                         )}
                       </tr>

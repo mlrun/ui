@@ -22,6 +22,23 @@ import { setNotification } from '../reducers/notificationReducer'
 import { getErrorMsg } from './common.util'
 import { FORBIDDEN_ERROR_STATUS_CODE } from '../constants'
 
+/**
+ * Shows the success notification of a request.
+ * @param {Function} dispatch - The Redux dispatch.
+ * @param {string} message - The notification's text.
+ */
+export const showSuccessNotification = (dispatch, message) =>
+  dispatch(setNotification({ status: 200, id: Math.random(), message }))
+
+/**
+ * Shows the error notification of a failed request.
+ * @param {Function} dispatch - The Redux dispatch.
+ * @param {Object} error - The error of the request.
+ * @param {string} defaultErrorMsg - Shown when the error has no message of its own.
+ * @param {string} [customErrorMsg] - Shown instead of the error's message.
+ * @param {Function|null} [retryCallback] - Adds a Retry button (not for a 403).
+ * @param {Function|null} [showNotificationCallback] - Called with the shown message.
+ */
 export const showErrorNotification = (
   dispatch,
   error,

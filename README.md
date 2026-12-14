@@ -94,6 +94,10 @@ VITE_NUCLIO_UI_URL=http://localhost:8070
 VITE_FUNCTION_CATALOG_URL=https://raw.githubusercontent.com/mlrun/functions/master
 ```
 
+To run the app as in ORIS (its ORIS-only parts, the platform requests to `/oris-mlrun`), add `VITE_ORIS_MODE=true` and
+point `VITE_ORIS_API_URL` to the ORIS platform API, e.g. `https://platform-api.<your-system-domain>` (for the mock
+server, the same URL as `VITE_IGUAZIO_API_URL`, see `tests/config.js`).
+
 ### Dev server proxy
 
 `npm start` and `npm run preview:federation` proxy requests from the dev server to the backends configured in your `.env.development`
@@ -104,6 +108,7 @@ VITE_FUNCTION_CATALOG_URL=https://raw.githubusercontent.com/mlrun/functions/mast
 | `/api`              | `VITE_MLRUN_API_URL`        | No                                |
 | `/nuclio`           | `VITE_NUCLIO_API_URL`       | Yes                               |
 | `/iguazio`          | `VITE_IGUAZIO_API_URL`      | Yes                               |
+| `/oris-mlrun`       | `VITE_ORIS_API_URL`         | Yes                               |
 | `/function-catalog` | `VITE_FUNCTION_CATALOG_URL` | Yes                               |
 
 - All proxies use `changeOrigin: true` and `secure: false` (self-signed certificates are accepted).

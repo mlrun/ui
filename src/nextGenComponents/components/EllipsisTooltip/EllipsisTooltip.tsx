@@ -30,7 +30,8 @@ const EllipsisTooltip = ({ children, className, ...tooltipContentProps }: Ellips
     <Tooltip open={isOverflowed} onOpenChange={handleOpenChange}>
       <TooltipTrigger asChild>{content}</TooltipTrigger>
       <TooltipContent
-        className="break-words *:text-white [&_*]:text-white"
+        // a long value wraps (the trigger may be `nowrap`, e.g. a table cell): the tooltip stays in the viewport
+        className="max-w-[min(480px,90vw)] whitespace-normal wrap-anywhere *:text-white [&_*]:text-white"
         {...tooltipContentProps}
       >
         <div className="select-text">{children}</div>

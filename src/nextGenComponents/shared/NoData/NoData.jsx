@@ -21,18 +21,30 @@ import PropTypes from 'prop-types'
 
 const NO_DATA_DEFAULT_MESSAGE = 'No data to show'
 
-const NoData = ({ message }) => {
+// `description` and `children` (e.g. a button to add the first item) are shown under the message
+const NoData = ({ children, description = '', message }) => {
   return (
     <div
       data-testid="no-data"
-      className="flex flex-1 items-center justify-center w-full h-full min-h-[150px] text-center wrap-break-word"
+      className="flex flex-1 flex-col items-center justify-center gap-2 w-full h-full min-h-[150px] text-center wrap-break-word"
     >
       <h3 className="text-lg font-bold text-igz-primary">{message || NO_DATA_DEFAULT_MESSAGE}</h3>
+      {description && (
+        <p
+          className="m-0 max-w-[720px] text-[15px] text-igz-primary"
+          data-testid="no-data-description"
+        >
+          {description}
+        </p>
+      )}
+      {children && <div className="mt-2">{children}</div>}
     </div>
   )
 }
 
 NoData.propTypes = {
+  children: PropTypes.node,
+  description: PropTypes.string,
   message: PropTypes.string
 }
 

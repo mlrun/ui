@@ -79,7 +79,10 @@ export const appEnv = {
   // the mock serves them under the MLRun ingress (`/:function/function.yaml`, `/catalog.json`)
   VITE_FUNCTION_CATALOG_URL: mockIngress('mlrun-api-ingress'),
   // the `x-v3io-session-key` header of the API proxy: the mock server doesn't check it
-  VITE_MLRUN_V3IO_ACCESS_KEY: ''
+  VITE_MLRUN_V3IO_ACCESS_KEY: '',
+  // standalone: the `@ORIS` scenarios switch to ORIS mode themselves (`enableOrisMode`), a local VITE_ORIS_MODE=true
+  // would switch all of them (src/constants.js)
+  VITE_ORIS_MODE: 'false'
 }
 // the mock server keeps a separate instance per Playwright worker (scripts/mockServer.js): every request of a scenario
 // to it (the browser, the API steps, the mock control requests) says its worker in this header

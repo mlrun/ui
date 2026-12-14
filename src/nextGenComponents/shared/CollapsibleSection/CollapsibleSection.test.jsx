@@ -31,6 +31,7 @@ let mockOnOpenChange = vi.fn()
 
 vi.mock('nextGenComponents', () => ({
   cn: (...args) => args.filter(Boolean).join(' '),
+  FOCUS_RING_CLASSES: 'focus-visible:outline',
   Collapsible: ({ children, open, onOpenChange }) => {
     mockOpen = open
     mockOnOpenChange = onOpenChange
@@ -45,8 +46,9 @@ vi.mock('nextGenComponents', () => ({
       {children}
     </button>
   ),
-  CollapsibleContent: ({ children, ...props }) =>
-    mockOpen ? <div {...props}>{children}</div> : null
+  // as Radix: `forceMount` keeps the closed content
+  CollapsibleContent: ({ children, forceMount, ...props }) =>
+    mockOpen || forceMount ? <div {...props}>{children}</div> : null
 }))
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -113,6 +115,67 @@ describe('CollapsibleSection', () => {
 
       fireEvent.click(trigger)
       expect(screen.queryByTestId('section-content')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('keepMounted', () => {
+    it('hides the collapsed content instead of unmounting it', () => {
+      renderCollapsible({ keepMounted: true })
+      const trigger = screen.getByTestId('collapsible-trigger-Test Section')
+
+      expect(screen.getByTestId('section-content')).not.toBeVisible()
+
+      fireEvent.click(trigger)
+      expect(screen.getByTestId('section-content')).toBeVisible()
+
+      fireEvent.click(trigger)
+      expect(screen.getByTestId('section-content')).toBeInTheDocument()
+      expect(screen.getByTestId('section-content')).not.toBeVisible()
+    })
+  })
+
+  describe('controlled', () => {
+    it('follows `open` and reports the toggles to `onOpenChange`', () => {
+      const onOpenChange = vi.fn()
+      const { rerender } = renderCollapsible({ open: true, onOpenChange })
+      const trigger = screen.getByTestId('collapsible-trigger-Test Section')
+
+      expect(screen.getByTestId('section-content')).toBeInTheDocument()
+
+      // kept open by the parent
+      fireEvent.click(trigger)
+
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(screen.getByTestId('section-content')).toBeInTheDocument()
+
+      rerender(
+        <CollapsibleSection title="Test Section" open={false} onOpenChange={onOpenChange}>
+          <div data-testid="section-content">Content here</div>
+        </CollapsibleSection>
+      )
+
+      expect(screen.queryByTestId('section-content')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('variant', () => {
+    it('has a regular title by default', () => {
+      renderCollapsible()
+
+      expect(screen.getByText('Test Section').className).not.toContain('font-bold')
+    })
+
+    it('has no box and a bold title in the plain variant', () => {
+      renderCollapsible({ variant: 'plain' })
+
+      expect(screen.getByText('Test Section').className).toContain('font-bold')
+      expect(screen.getByTestId('collapsible-trigger-Test Section').className).not.toContain(
+        'hover:bg-igz-accent-hover'
+      )
+      // no box, no hover: the keyboard focus is an outline
+      expect(screen.getByTestId('collapsible-trigger-Test Section').className).toContain(
+        'focus-visible:outline'
+      )
     })
   })
 })
