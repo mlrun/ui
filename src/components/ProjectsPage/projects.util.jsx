@@ -371,7 +371,7 @@ export const onDeleteProject = (projectName, setConfirmData, ...args) => {
   setConfirmData({
     item: projectName,
     header: 'Delete project?',
-    message: `You are trying to delete the project "${projectName}". Deleted projects cannot be restored`,
+    message: `Are you sure you want to delete project "${projectName}"? All resources associated with this project, in every service, will be permanently deleted and can't be recovered.`,
     btnConfirmLabel: 'Delete',
     btnConfirmType: DANGER_BUTTON,
     rejectHandler: () => {
