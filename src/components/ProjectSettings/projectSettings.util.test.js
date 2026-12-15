@@ -24,7 +24,8 @@ import {
   getHighestRole,
   getMemberDisplayName,
   isActiveUserProjectMember,
-  isProjectMembersTabShown
+  isProjectMembersTabShown,
+  isProjectPoliciesAccessDenied
 } from './projectSettings.util'
 import { membersActions } from '../../elements/MembersPopUp/membersReducer'
 
@@ -230,6 +231,34 @@ describe('isActiveUserProjectMember', () => {
 
   it('does not hold for another member', () => {
     expect(isActiveUserProjectMember(activeUser, [{ id: 'other', type: 'user' }])).toBe(false)
+  })
+})
+
+describe('isProjectPoliciesAccessDenied', () => {
+  const forbidden = { response: { status: 403 } }
+
+  it('holds for a 403 of a user without a privileged policy', () => {
+    expect(isProjectPoliciesAccessDenied(forbidden, new Set())).toBe(true)
+    expect(isProjectPoliciesAccessDenied(forbidden, new Set(['Data User']))).toBe(true)
+  })
+
+  it('does not hold for a 403 of a System Admin or a Project Security Admin', () => {
+    expect(isProjectPoliciesAccessDenied(forbidden, new Set(['System Admin']))).toBe(false)
+    expect(isProjectPoliciesAccessDenied(forbidden, new Set(['Project Security Admin']))).toBe(
+      false
+    )
+  })
+
+  it('does not hold for a 403 when the policies of the user are unknown', () => {
+    expect(isProjectPoliciesAccessDenied(forbidden, undefined)).toBe(false)
+    expect(isProjectPoliciesAccessDenied(forbidden, null)).toBe(false)
+  })
+
+  it('does not hold for any other error', () => {
+    expect(isProjectPoliciesAccessDenied({ response: { status: 500 } }, new Set())).toBe(false)
+    expect(isProjectPoliciesAccessDenied({ response: { status: 401 } }, new Set())).toBe(false)
+    expect(isProjectPoliciesAccessDenied(new Error('Network Error'), new Set())).toBe(false)
+    expect(isProjectPoliciesAccessDenied(undefined, new Set())).toBe(false)
   })
 })
 
