@@ -42,11 +42,12 @@ import { PROJECT_ARCHIVED_STATE, PROJECT_ONLINE_STATUS } from '../constants'
 // fields (e.g. MLRun-only `artifact_path`), so everything else must be left out of the body.
 const ORCA_UPDATABLE_FIELDS = ['description', 'labels', 'annotations']
 
-// The leader's ProjectState enum: 0 unspecified, 1 creating, 2 online, 3 deleting, 4 archived. Only
-// online and archived may be requested; the leader refuses creating and deleting with a 400.
+// The leader's ProjectState enum is sent by name: its numbers differ between Orca branches, the
+// names don't. Only online and archived may be requested; the leader refuses creating and deleting
+// with a 400.
 const ORCA_DESIRED_STATE_BY_MLRUN_STATE = {
-  [PROJECT_ONLINE_STATUS]: 2,
-  [PROJECT_ARCHIVED_STATE]: 4
+  [PROJECT_ONLINE_STATUS]: 'online',
+  [PROJECT_ARCHIVED_STATE]: 'archived'
 }
 
 /**
@@ -131,7 +132,7 @@ export const toOrcaUpdatePayload = project => {
 
 /**
  * Body for archive/unarchive (`PATCH` with `desiredState`). Maps MLRun's `'online'`/`'archived'`
- * strings onto the leader's integer enum (2 and 4). An unrecognised state yields
+ * strings onto the leader's enum names. An unrecognised state yields
  * `desiredState: undefined`.
  * @param {string} state - MLRun desired state (`'online'` or `'archived'`).
  * @param {Object} project - MLRun-shaped `{ metadata, spec }` project; supplies name, owner and

@@ -206,12 +206,14 @@ describe('orcaProjectPayload.util', () => {
   // ── toOrcaStatePayload ──────────────────────────────────────────────────────
 
   describe('toOrcaStatePayload', () => {
-    it('maps the online state to desiredState 2', () => {
-      expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject()).desiredState).toBe(2)
+    it('maps the online state to desiredState online', () => {
+      expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject()).desiredState).toBe('online')
     })
 
-    it('maps the archived state to desiredState 4', () => {
-      expect(toOrcaStatePayload(PROJECT_ARCHIVED_STATE, makeProject()).desiredState).toBe(4)
+    it('maps the archived state to desiredState archived', () => {
+      expect(toOrcaStatePayload(PROJECT_ARCHIVED_STATE, makeProject()).desiredState).toBe(
+        'archived'
+      )
     })
 
     it('yields an undefined desiredState for an unrecognised state', () => {
@@ -225,7 +227,7 @@ describe('orcaProjectPayload.util', () => {
     it('includes the mutation base alongside the desired state', () => {
       const payload = toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject())
 
-      expect(payload).toEqual({ name: 'my-project', owner: 'alice', desiredState: 2 })
+      expect(payload).toEqual({ name: 'my-project', owner: 'alice', desiredState: 'online' })
     })
 
     it('includes prevOpId when the project carries an opId', () => {
@@ -238,7 +240,7 @@ describe('orcaProjectPayload.util', () => {
         name: 'my-project',
         owner: 'alice',
         prevOpId: 'op-1',
-        desiredState: 4
+        desiredState: 'archived'
       })
     })
 
@@ -256,7 +258,7 @@ describe('orcaProjectPayload.util', () => {
       expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS)).toEqual({
         name: undefined,
         owner: undefined,
-        desiredState: 2
+        desiredState: 'online'
       })
     })
   })
