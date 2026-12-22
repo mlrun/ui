@@ -1,8 +1,9 @@
 Feature: Project lifecycle and settings in ORIS mode
 
     The app runs as in ORIS (Module Federation): project changes go to the leader (Orca) and its authorization
-    service, which the mock server serves (tests/mockServer/orcaMock.js). ORIS-5399: project settings after an owner
-    change, and the leader's archive and unarchive states.
+    service, which the mock server serves (tests/mockServer/orcaMock.js). The settings save goes to MLRun, which
+    forwards a change of the common fields to the leader (ML-13217, until ORIS-5417). ORIS-5399: project settings after
+    an owner change, and the leader's archive and unarchive states.
 
     Background:
         Given the app runs in ORIS mode
@@ -37,7 +38,8 @@ Feature: Project lifecycle and settings in ORIS mode
         # the page has loaded the project with its first owner and op id
         Given the leader transfers "oris-edit-project" project to "bob"
         When change the project description to "Edited after the transfer"
-        Then the last update of "oris-edit-project" project is accepted by the leader with "bob" owner
+        Then the last settings save of "oris-edit-project" project is accepted by MLRun with "bob" owner
+        And "oris-edit-project" project has "Edited after the transfer" description on the leader
         And "oris-edit-project" project is owned by "bob" on the leader
         Then verify if "Notification_Popup" popup dialog appears
         Then "Notification_Popup" element on "Notification_Popup" should contain "Data was edited successfully" value
@@ -55,7 +57,8 @@ Feature: Project lifecycle and settings in ORIS mode
         Then "Notification_Popup" element on "Notification_Popup" should contain "Owner updated successfully. It may take a few moments to synchronize changes." value
         Then the project owner in the owner box is "bob"
         When change the project description to "Edited after the owner box"
-        Then the last update of "oris-owner-box-project" project is accepted by the leader with "bob" owner
+        Then the last settings save of "oris-owner-box-project" project is accepted by MLRun with "bob" owner
+        And "oris-owner-box-project" project has "Edited after the owner box" description on the leader
         And "oris-owner-box-project" project is owned by "bob" on the leader
 
     @MLORIS

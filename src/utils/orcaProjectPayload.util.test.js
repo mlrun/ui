@@ -46,120 +46,61 @@ describe('orcaProjectPayload.util', () => {
   // ── toOrcaCreatePayload ─────────────────────────────────────────────────────
 
   describe('toOrcaCreatePayload', () => {
-    it('flattens metadata and spec into a single object', () => {
-      const payload = toOrcaCreatePayload({
-        metadata: { name: 'my-project', labels: { env: 'dev' } },
-        spec: { owner: 'alice', description: 'my description' }
+    it('sends the metadata and spec sections as they are, MLRun-only fields included', () => {
+      const project = makeProject({
+        metadata: { labels: { env: 'dev' } },
+        spec: { description: 'd', artifact_path: 'a', default_image: 'img', params: { a: 1 } }
       })
 
-      expect(payload).toEqual({
-        name: 'my-project',
-        labels: { env: 'dev' },
-        owner: 'alice',
-        description: 'my description'
+      expect(toOrcaCreatePayload(project)).toEqual({
+        metadata: project.metadata,
+        spec: project.spec
       })
-    })
-
-    it('does not keep the metadata and spec wrappers', () => {
-      const payload = toOrcaCreatePayload(makeProject())
-
-      expect(payload).not.toHaveProperty('metadata')
-      expect(payload).not.toHaveProperty('spec')
-    })
-
-    it('lets metadata keys win over spec keys on collision', () => {
-      const payload = toOrcaCreatePayload({
-        metadata: { name: 'metadata-name', description: 'from metadata' },
-        spec: { name: 'spec-name', description: 'from spec' }
-      })
-
-      expect(payload.name).toBe('metadata-name')
-      expect(payload.description).toBe('from metadata')
     })
 
     it('drops the status section', () => {
-      const payload = toOrcaCreatePayload(makeProject({ status: { opId: 'op-1' } }))
-
-      expect(payload).not.toHaveProperty('status')
-      expect(payload).not.toHaveProperty('prevOpId')
+      expect(toOrcaCreatePayload(makeProject({ status: { opId: 'op-1' } }))).not.toHaveProperty(
+        'status'
+      )
     })
 
-    it('returns an empty object for an undefined project', () => {
-      expect(toOrcaCreatePayload()).toEqual({})
-    })
-
-    it('returns an empty object for an empty project', () => {
-      expect(toOrcaCreatePayload({})).toEqual({})
-    })
-
-    it('handles a project with only metadata', () => {
-      expect(toOrcaCreatePayload({ metadata: { name: 'only-metadata' } })).toEqual({
-        name: 'only-metadata'
+    it('returns empty sections for an undefined, empty or null-section project', () => {
+      expect(toOrcaCreatePayload()).toEqual({ metadata: {}, spec: {} })
+      expect(toOrcaCreatePayload({})).toEqual({ metadata: {}, spec: {} })
+      expect(toOrcaCreatePayload({ metadata: null, spec: null })).toEqual({
+        metadata: {},
+        spec: {}
       })
-    })
-
-    it('handles a project with only spec', () => {
-      expect(toOrcaCreatePayload({ spec: { owner: 'bob' } })).toEqual({ owner: 'bob' })
-    })
-
-    it('handles null metadata and spec sections', () => {
-      expect(toOrcaCreatePayload({ metadata: null, spec: null })).toEqual({})
     })
   })
 
-  // ── toOrcaUpdatePayload ─────────────────────────────────────────────────────
+  // ── toOrcaUpdatePayload (unused until ORIS-5417) ────────────────────────────
 
   describe('toOrcaUpdatePayload', () => {
-    it('takes name from metadata.name and owner from spec.owner', () => {
-      const payload = toOrcaUpdatePayload(makeProject())
+    it('sends the project as it is, MLRun-only fields included', () => {
+      const project = makeProject({
+        metadata: { labels: { env: 'dev' }, annotations: { a: 'b' } },
+        spec: { description: 'd', artifact_path: 'a', goals: 'g', default_image: 'img' }
+      })
 
-      expect(payload.name).toBe('my-project')
-      expect(payload.owner).toBe('alice')
-    })
-
-    it('flattens metadata and spec alongside the mutation base', () => {
-      const payload = toOrcaUpdatePayload(
-        makeProject({
-          metadata: { labels: { env: 'dev' } },
-          spec: { description: 'my description' }
-        })
-      )
-
-      expect(payload).toEqual({
-        name: 'my-project',
-        owner: 'alice',
-        labels: { env: 'dev' },
-        description: 'my description'
+      expect(toOrcaUpdatePayload(project)).toEqual({
+        metadata: project.metadata,
+        spec: project.spec
       })
     })
 
-    it('drops MLRun-only fields the leader rejects as unknown', () => {
+    it('reduces status to opId', () => {
       const payload = toOrcaUpdatePayload(
-        makeProject({
-          metadata: { labels: { env: 'dev' }, annotations: { a: 'b' } },
-          spec: { description: 'd', artifact_path: '', default_image: 'img', goals: 'g' }
-        })
+        makeProject({ status: { state: 'online', phase: null, opId: 'op-1' } })
       )
 
-      expect(payload).toEqual({
-        name: 'my-project',
-        owner: 'alice',
-        labels: { env: 'dev' },
-        annotations: { a: 'b' },
-        description: 'd'
-      })
+      expect(payload.status).toEqual({ opId: 'op-1' })
     })
 
-    it('includes prevOpId when status.opId is present', () => {
-      const payload = toOrcaUpdatePayload(makeProject({ status: { opId: 'op-1' } }))
-
-      expect(payload.prevOpId).toBe('op-1')
-    })
-
-    it('includes prevOpId when the snake_case status.op_id is present', () => {
+    it('reads the snake_case status.op_id', () => {
       const payload = toOrcaUpdatePayload(makeProject({ status: { op_id: 'op-2' } }))
 
-      expect(payload.prevOpId).toBe('op-2')
+      expect(payload.status).toEqual({ opId: 'op-2' })
     })
 
     it('prefers the camelCase opId over the snake_case op_id', () => {
@@ -167,98 +108,74 @@ describe('orcaProjectPayload.util', () => {
         makeProject({ status: { opId: 'camel-op', op_id: 'snake-op' } })
       )
 
-      expect(payload.prevOpId).toBe('camel-op')
+      expect(payload.status).toEqual({ opId: 'camel-op' })
     })
 
-    it('omits prevOpId when there is no status', () => {
-      expect(toOrcaUpdatePayload(makeProject())).not.toHaveProperty('prevOpId')
+    it.each([
+      ['there is no status', undefined],
+      ['the opId is an empty string', { opId: '' }],
+      ['the opId is null', { opId: null }]
+    ])('omits the status section when %s', (_, status) => {
+      expect(toOrcaUpdatePayload(makeProject({ status }))).not.toHaveProperty('status')
     })
 
-    it('omits prevOpId when the opId is an empty string', () => {
-      const payload = toOrcaUpdatePayload(makeProject({ status: { opId: '' } }))
-
-      expect(payload).not.toHaveProperty('prevOpId')
-    })
-
-    it('omits prevOpId when the opId is null', () => {
-      const payload = toOrcaUpdatePayload(makeProject({ status: { opId: null } }))
-
-      expect(payload).not.toHaveProperty('prevOpId')
-    })
-
-    it('leaves name and owner undefined when metadata and spec do not carry them', () => {
-      const payload = toOrcaUpdatePayload({ metadata: {}, spec: {} })
-
-      expect(payload.name).toBeUndefined()
-      expect(payload.owner).toBeUndefined()
-    })
-
-    it('does not throw for an undefined project', () => {
-      expect(() => toOrcaUpdatePayload()).not.toThrow()
-      expect(toOrcaUpdatePayload()).toEqual({ name: undefined, owner: undefined })
-    })
-
-    it('does not throw for an empty project', () => {
-      expect(toOrcaUpdatePayload({})).toEqual({ name: undefined, owner: undefined })
+    it('does not throw for an undefined or empty project', () => {
+      expect(toOrcaUpdatePayload()).toEqual({ metadata: {}, spec: {} })
+      expect(toOrcaUpdatePayload({})).toEqual({ metadata: {}, spec: {} })
     })
   })
 
   // ── toOrcaStatePayload ──────────────────────────────────────────────────────
 
   describe('toOrcaStatePayload', () => {
-    it('maps the online state to desiredState online', () => {
-      expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject()).desiredState).toBe('online')
+    it('maps the online state to spec.desiredState online', () => {
+      expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject()).spec.desiredState).toBe(
+        'online'
+      )
     })
 
-    it('maps the archived state to desiredState archived', () => {
-      expect(toOrcaStatePayload(PROJECT_ARCHIVED_STATE, makeProject()).desiredState).toBe(
+    it('maps the archived state to spec.desiredState archived', () => {
+      expect(toOrcaStatePayload(PROJECT_ARCHIVED_STATE, makeProject()).spec.desiredState).toBe(
         'archived'
       )
     })
 
-    it('yields an undefined desiredState for an unrecognised state', () => {
-      expect(toOrcaStatePayload('creating', makeProject()).desiredState).toBeUndefined()
+    it('yields an undefined desiredState for an unrecognised or missing state', () => {
+      expect(toOrcaStatePayload('creating', makeProject()).spec.desiredState).toBeUndefined()
+      expect(toOrcaStatePayload(undefined, makeProject()).spec.desiredState).toBeUndefined()
     })
 
-    it('yields an undefined desiredState when no state is given', () => {
-      expect(toOrcaStatePayload(undefined, makeProject()).desiredState).toBeUndefined()
-    })
-
-    it('includes the mutation base alongside the desired state', () => {
-      const payload = toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject())
-
-      expect(payload).toEqual({ name: 'my-project', owner: 'alice', desiredState: 'online' })
-    })
-
-    it('includes prevOpId when the project carries an opId', () => {
-      const payload = toOrcaStatePayload(
-        PROJECT_ARCHIVED_STATE,
-        makeProject({ status: { opId: 'op-1' } })
-      )
-
-      expect(payload).toEqual({
-        name: 'my-project',
-        owner: 'alice',
-        prevOpId: 'op-1',
-        desiredState: 'archived'
+    it('sends the identity and the desired state', () => {
+      expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS, makeProject())).toEqual({
+        metadata: { name: 'my-project' },
+        spec: { owner: 'alice', desiredState: 'online' }
       })
     })
 
-    it('does not flatten metadata and spec into the state payload', () => {
+    it('sends status.opId when the project carries an opId', () => {
+      expect(
+        toOrcaStatePayload(PROJECT_ARCHIVED_STATE, makeProject({ status: { opId: 'op-1' } }))
+      ).toEqual({
+        metadata: { name: 'my-project' },
+        spec: { owner: 'alice', desiredState: 'archived' },
+        status: { opId: 'op-1' }
+      })
+    })
+
+    it('does not send the other fields along with the state', () => {
       const payload = toOrcaStatePayload(
         PROJECT_ONLINE_STATUS,
-        makeProject({ spec: { description: 'my description' } })
+        makeProject({ metadata: { labels: { a: 'b' } }, spec: { description: 'my description' } })
       )
 
-      expect(payload).not.toHaveProperty('description')
+      expect(payload.spec).not.toHaveProperty('description')
+      expect(payload.metadata).not.toHaveProperty('labels')
     })
 
     it('does not throw when no project is given', () => {
-      expect(() => toOrcaStatePayload(PROJECT_ONLINE_STATUS)).not.toThrow()
       expect(toOrcaStatePayload(PROJECT_ONLINE_STATUS)).toEqual({
-        name: undefined,
-        owner: undefined,
-        desiredState: 'online'
+        metadata: {},
+        spec: { desiredState: 'online' }
       })
     })
   })
@@ -299,7 +216,7 @@ describe('orcaProjectPayload.util', () => {
       expect(withLeaderWitness(project, witness)).toEqual({
         metadata: { name: 'my-project' },
         spec: { owner: 'bob', description: 'kept' },
-        status: { state: 'online', opId: 'fresh-op' }
+        status: { state: 'online', opId: 'fresh-op', op_id: 'fresh-op' }
       })
     })
 
@@ -311,13 +228,12 @@ describe('orcaProjectPayload.util', () => {
       expect(project).toEqual(makeWitnessProject('my-project', { opId: 'stale-op' }))
     })
 
-    it('is what the update payload sends', () => {
-      const project = makeWitnessProject('my-project', { opId: 'stale-op' })
+    it('replaces the stale snake_case op_id MLRun reads for its CAS check', () => {
+      const project = makeWitnessProject('my-project', { op_id: 'stale-op' })
 
-      expect(toOrcaUpdatePayload(withLeaderWitness(project, witness))).toMatchObject({
-        name: 'my-project',
-        owner: 'bob',
-        prevOpId: 'fresh-op'
+      expect(withLeaderWitness(project, witness).status).toEqual({
+        opId: 'fresh-op',
+        op_id: 'fresh-op'
       })
     })
   })

@@ -488,7 +488,7 @@ describe('projectReducer', () => {
     const withCurrentWitness = {
       ...loadedProject,
       spec: { ...loadedProject.spec, owner: 'bob' },
-      status: { ...loadedProject.status, opId: 'current-op' }
+      status: { ...loadedProject.status, opId: 'current-op', op_id: 'current-op' }
     }
     const run = thunk => thunk(vi.fn(), vi.fn(), undefined)
 
@@ -499,7 +499,7 @@ describe('projectReducer', () => {
 
     describe('editProject', () => {
       it('sends the owner and op id the leader has right before the edit', async () => {
-        projectsApi.editProject.mockResolvedValue({ status: 202 })
+        projectsApi.editProject.mockResolvedValue({ status: 200 })
 
         await run(editProject({ projectName: 'project-a', project: loadedProject }))
 

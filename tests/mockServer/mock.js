@@ -778,16 +778,6 @@ function patchProject(req, res) {
   res.send(project)
 }
 
-function putProject(req, res) {
-  for (const i in projects.projects) {
-    if (projects.projects[i].metadata.name === req.body.metadata.name) {
-      projects.projects[i] = req.body
-    }
-  }
-
-  res.send(projects.projects.find(project => project.metadata.name === req.params['project']))
-}
-
 function getSecretKeys(req, res) {
   res.send(secretKeys.get(req.params['project']))
 }
@@ -3342,9 +3332,11 @@ app.post(`${mlrunAPIIngress}/projects`, createNewProject)
 app.get(`${mlrunAPIIngress}/projects/:project`, getProject)
 
 // ORIS-3384: in ORIS the leader owns project mutations, so they are served by the Orca mock
-// instead of the MLRun routes above (see orcaMock.js).
+// instead of the MLRun routes above (see orcaMock.js). It also serves MLRun's project PUT, the
+// settings save, which forwards a change of the common fields to the leader (ML-13217).
 registerOrcaMock(app, {
   iguazioApiUrl,
+  mlrunAPIIngress,
   projects,
   projectsSummary,
   secretKeys,
@@ -3355,7 +3347,6 @@ registerOrcaMock(app, {
 app.delete(`${mlrunAPIIngress}/projects/:project`, deleteProject)
 app.delete(`${mlrunAPIIngressV2}/projects/:project`, deleteProjectV2)
 app.patch(`${mlrunAPIIngress}/projects/:project`, patchProject)
-app.put(`${mlrunAPIIngress}/projects/:project`, putProject)
 app.get(`${mlrunAPIIngress}/projects/:project/secret-keys`, getSecretKeys)
 app.post(`${mlrunAPIIngress}/projects/:project/secrets`, postSecretKeys)
 app.delete(`${mlrunAPIIngress}/projects/:project/secrets`, deleteSecretKeys)

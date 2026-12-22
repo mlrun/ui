@@ -19,28 +19,13 @@ such restriction.
 */
 
 /*
- * Temporary shim: Orca does not accept MLRun's `{ metadata, spec }` project body. Its endpoints are
- * a gRPC-gateway proxy, so the MLRun body fails with `proto: unknown field "metadata"`. It expects
- * a flat message instead, which is what this module produces.
- *
- * Every MLRun -> Orca payload difference is confined to this file so that, once the leader accepts
- * the MLRun shape, this module can be deleted and `projects-orca-api.js` can pass its payloads
- * straight through.
- *
- * TODO: the flattening below forwards every `spec`/`metadata` key the UI holds, including the
- * MLRun-only settings (artifact path, source, goals, params, node selectors, default image) that
- * the leader has no field for. Whether it ignores or rejects them is a leader-side bug being fixed
- * on the backend; until that lands, Project Settings saves in ORIS mode are unverified. Link the
- * Orca ticket here once it is filed.
+ * Orca accepts the same `{ metadata, spec, status }` project resource its reads return (ORIS-4572),
+ * so the bodies below keep that shape rather than flattening it. Orca owns only the common project
+ * fields and rejects any other with a 400, which is why the settings save goes through MLRun (see
+ * `orcaProjectMutations`).
  */
 
-import { pick } from 'lodash-es'
-
 import { PROJECT_ARCHIVED_STATE, PROJECT_ONLINE_STATUS } from '../constants'
-
-// The only fields the leader's update accepts besides the identity/CAS base. It rejects unknown
-// fields (e.g. MLRun-only `artifact_path`), so everything else must be left out of the body.
-const ORCA_UPDATABLE_FIELDS = ['description', 'labels', 'annotations']
 
 // The leader's ProjectState enum is sent by name: its numbers differ between Orca branches, the
 // names don't. Only online and archived may be requested; the leader refuses creating and deleting
@@ -50,38 +35,7 @@ const ORCA_DESIRED_STATE_BY_MLRUN_STATE = {
   [PROJECT_ARCHIVED_STATE]: 'archived'
 }
 
-/**
- * Flattens MLRun's `{ metadata, spec }` project body into the fields the leader accepts. Metadata
- * keys win over spec keys on collision. `metadata` itself is not sent.
- * @param {Object} [project]
- * @returns {Object}
- */
-const toOrcaProjectFields = (project = {}) => {
-  const { metadata = {}, spec = {} } = project
-
-  return {
-    ...(spec && { ...spec }),
-    ...(metadata && { ...metadata })
-  }
-}
-
 const readOpId = project => project?.status?.opId ?? project?.status?.op_id
-
-/**
- * CAS witness and identity fields required on every mutation of an existing project.
- * `prevOpId` is omitted when the project has none, rather than sending a stale value.
- * @param {Object} [project]
- * @returns {{name: (string|undefined), owner: (string|undefined), prevOpId?: string}}
- */
-const toOrcaMutationBase = (project = {}) => {
-  const prevOpId = readOpId(project)
-
-  return {
-    name: project.metadata?.name,
-    owner: project.spec?.owner,
-    ...(prevOpId && { prevOpId })
-  }
-}
 
 /**
  * Reads the CAS witness (owner and op id) from a leader project. They are read together: an old
@@ -96,8 +50,9 @@ export const getLeaderWitness = latest => {
 }
 
 /**
- * Puts a leader witness onto `project` without mutating either: `spec.owner` and `status.opId`
- * come from the witness, everything else from the project.
+ * Puts a leader witness onto `project` without mutating either: `spec.owner`, `status.opId` and
+ * `status.op_id` come from the witness, everything else from the project. Orca reads `opId`, while
+ * MLRun reads `op_id` for its CAS check, and the MLRun copy of the project may carry a stale one.
  * @param {Object} project
  * @param {{owner: string, opId: string}} witness - see `getLeaderWitness`.
  * @returns {Object} a new project object.
@@ -105,41 +60,54 @@ export const getLeaderWitness = latest => {
 export const withLeaderWitness = (project, { owner, opId }) => ({
   ...project,
   spec: { ...project?.spec, owner },
-  status: { ...project?.status, opId }
+  status: { ...project?.status, opId, op_id: opId }
 })
 
 /**
  * Body for `POST /v1/projects/projects`. Create does not take a CAS witness.
  * @param {Object} project - MLRun-shaped `{ metadata, spec }` project.
- * @returns {Object}
+ * @returns {{metadata: Object, spec: Object}}
  */
-export const toOrcaCreatePayload = project => toOrcaProjectFields(project)
+export const toOrcaCreatePayload = (project = {}) => ({
+  metadata: project.metadata ?? {},
+  spec: project.spec ?? {}
+})
 
 /**
- * Body for `PUT`/`PATCH /v1/projects/projects/{name}`. Includes `prevOpId` when the project
- * already carries one so the leader can reject a stale write with 409.
- * @param {Object} project - MLRun-shaped `{ metadata, spec }` project.
+ * Body for `PUT`/`PATCH /v1/projects/projects/{name}`: the project as it is, nested. `status.opId`
+ * is sent when the project carries one so the leader can reject a stale write with 409.
+ *
+ * Not used until ORIS-5417: the settings save goes through MLRun for now (ML-13217), because Orca
+ * still rejects the MLRun-only fields this body carries. See `orcaProjectMutations`.
+ * @param {Object} project - MLRun-shaped `{ metadata, spec, status }` project.
  * @returns {Object}
  */
-export const toOrcaUpdatePayload = project => {
-  const fields = toOrcaProjectFields(project)
+export const toOrcaUpdatePayload = (project = {}) => {
+  const opId = readOpId(project)
 
   return {
-    ...toOrcaMutationBase(project),
-    ...pick(fields, ORCA_UPDATABLE_FIELDS)
+    ...toOrcaCreatePayload(project),
+    ...(opId && { status: { opId } })
   }
 }
 
 /**
- * Body for archive/unarchive (`PATCH` with `desiredState`). Maps MLRun's `'online'`/`'archived'`
- * strings onto the leader's enum names. An unrecognised state yields
- * `desiredState: undefined`.
+ * Body for archive/unarchive (`PATCH` with `spec.desiredState`). Maps MLRun's `'online'`/`'archived'`
+ * strings onto the leader's enum names. An unrecognised state yields `desiredState: undefined`.
+ * Only the identity and the CAS witness are sent besides the state.
  * @param {string} state - MLRun desired state (`'online'` or `'archived'`).
- * @param {Object} project - MLRun-shaped `{ metadata, spec }` project; supplies name, owner and
- *     the CAS witness.
+ * @param {Object} project - MLRun-shaped `{ metadata, spec, status }` project.
  * @returns {Object}
  */
-export const toOrcaStatePayload = (state, project) => ({
-  ...toOrcaMutationBase(project),
-  desiredState: ORCA_DESIRED_STATE_BY_MLRUN_STATE[state]
-})
+export const toOrcaStatePayload = (state, project = {}) => {
+  const opId = readOpId(project)
+
+  return {
+    metadata: { name: project.metadata?.name },
+    spec: {
+      owner: project.spec?.owner,
+      desiredState: ORCA_DESIRED_STATE_BY_MLRUN_STATE[state]
+    },
+    ...(opId && { status: { opId } })
+  }
+}

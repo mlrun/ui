@@ -33,6 +33,7 @@ import {
   getLeaderProjectMembers,
   recordLeaderPolicyReads,
   recordLeaderProjectUpdates,
+  recordMlrunProjectSaves,
   transferLeaderProjectOwner,
   verifyOrisApiProxy
 } from '../common/actions/oris.actions.js'
@@ -58,15 +59,20 @@ const parseMembers = cell =>
 const getProjectUpdates = (world, project) =>
   (world.testContext.leaderUpdates ?? []).filter(update => update.project === project)
 
+const getProjectSaves = (world, project) =>
+  (world.testContext.mlrunSaves ?? []).filter(save => save.project === project)
+
 // The precondition of every ORIS scenario, before its first navigation
 Given('the app runs in ORIS mode', async function () {
   await verifyOrisApiProxy()
   await enableOrisMode(this.page)
 
   this.testContext.leaderUpdates = []
+  this.testContext.mlrunSaves = []
   recordLeaderProjectUpdates(this.page, this.testContext.leaderUpdates)
   this.testContext.leaderPolicyReads = []
   recordLeaderPolicyReads(this.page, this.testContext.leaderPolicyReads)
+  recordMlrunProjectSaves(this.page, this.testContext.mlrunSaves)
 })
 
 Given('{string} project is created on the leader by {string}', async function (project, owner) {
@@ -97,16 +103,19 @@ When('open the {string} tab of {string} project settings', async function (tab, 
 When('change the project description to {string}', async function (description) {
   const textarea = this.page.locator(DESCRIPTION_TEXTAREA)
   const project = this.page.url().match(/\/projects\/([^/]+)\//)[1]
-  const updatesBefore = getProjectUpdates(this, project).length
+  const savesBefore = getProjectSaves(this, project).length
+
+  // the op id the save has to carry: the app reads the leader's current one right before saving
+  this.testContext.leaderOpIdBeforeSave = (await getLeaderProject(project)).status.opId
 
   await textarea.fill(description)
   // the General tab saves when a field loses the focus
   await textarea.blur()
   await expect
-    .poll(() => getProjectUpdates(this, project).length, {
-      message: `The description change of the "${project}" project is not sent to the leader`
+    .poll(() => getProjectSaves(this, project).length, {
+      message: `The description change of the "${project}" project is not sent to MLRun`
     })
-    .toBeGreaterThan(updatesBefore)
+    .toBeGreaterThan(savesBefore)
   await waitForPageQuiet(this.page)
 })
 
@@ -189,17 +198,33 @@ Then(
   }
 )
 
-// The leader accepted the last update (202): its `prevOpId` was the op id the leader had (a stale one gets a 409), and
-// its owner is the given one (a stale owner would transfer the ownership back)
+// MLRun accepted the last settings save (200): its `status.op_id` was the op id the leader had (a stale one gets a 409),
+// and its owner is the given one (a stale owner would transfer the ownership back). Until ORIS-5417 the save goes to
+// MLRun with the whole project, which forwards a change of the common fields to the leader (ML-13217)
 Then(
-  'the last update of {string} project is accepted by the leader with {string} owner',
+  'the last settings save of {string} project is accepted by MLRun with {string} owner',
   async function (project, owner) {
+    const lastSave = () => getProjectSaves(this, project).at(-1)
+
     await expect
-      .poll(() => getProjectUpdates(this, project).at(-1)?.status, {
-        message: `The last update of the "${project}" project: ${JSON.stringify(getProjectUpdates(this, project).at(-1))}`
+      .poll(() => lastSave()?.status, {
+        message: `The last settings save of the "${project}" project: ${JSON.stringify(lastSave())}`
       })
-      .toBe(202)
-    expect(getProjectUpdates(this, project).at(-1).body.owner).toBe(owner)
+      .toBe(200)
+    expect(lastSave().body.spec.owner).toBe(owner)
+    expect(lastSave().body.status.op_id).toBe(this.testContext.leaderOpIdBeforeSave)
+  }
+)
+
+// The settings save reached the leader: MLRun forwarded the changed description (ML-13217), which started a new leader
+// operation, so the op id moved on from the one the save carried
+Then(
+  '{string} project has {string} description on the leader',
+  async function (project, description) {
+    const leaderProject = await getLeaderProject(project)
+
+    expect(leaderProject.spec.description).toBe(description)
+    expect(leaderProject.status.opId).not.toBe(this.testContext.leaderOpIdBeforeSave)
   }
 )
 
@@ -209,7 +234,7 @@ Then(
     const lastUpdate = () => getProjectUpdates(this, project).at(-1)
 
     await expect
-      .poll(() => lastUpdate()?.body?.desiredState, {
+      .poll(() => lastUpdate()?.body?.spec?.desiredState, {
         message: `The last update of the "${project}" project: ${JSON.stringify(lastUpdate())}`
       })
       .toBe(ORCA_DESIRED_STATES[state])
