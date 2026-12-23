@@ -32,6 +32,7 @@ import {
   generateMembers,
   isActiveUserProjectMember,
   isProjectMembersTabShown,
+  isProjectPoliciesAccessDenied,
   page,
   tabs,
   validTabs
@@ -94,17 +95,23 @@ const ProjectSettings = () => {
     [userIsProjectOwner, membersState, projectMembershipIsEnabled]
   )
 
-  const fetchProjectPolicies = useCallback(() => {
-    return projectsIguazioApi
-      .getProjectPolicies(params.projectName)
-      .then(policiesResponse =>
-        generateMembers(policiesResponse, membersDispatch, params.projectName)
-      )
-      .catch(error => {
-        showErrorNotification(dispatch, error, 'Failed to fetch project members')
-        throw error
-      })
-  }, [dispatch, params.projectName])
+  const fetchProjectPolicies = useCallback(
+    ({ silent = false } = {}) => {
+      return projectsIguazioApi
+        .getProjectPolicies(params.projectName)
+        .then(policiesResponse =>
+          generateMembers(policiesResponse, membersDispatch, params.projectName)
+        )
+        .catch(error => {
+          if (!silent) {
+            showErrorNotification(dispatch, error, 'Failed to fetch project members')
+          }
+
+          throw error
+        })
+    },
+    [dispatch, params.projectName]
+  )
 
   const fetchProjectIdAndOwner = useCallback(() => {
     return projectsIguazioApi
@@ -156,7 +163,7 @@ const ProjectSettings = () => {
   }
 
   const fetchActiveUser = () => {
-    projectsIguazioApi.getActiveUser().then(response => {
+    return projectsIguazioApi.getActiveUser().then(response => {
       if (IS_MF_MODE) {
         const activeUser = response.data
         const relationships = activeUser.relationships || []
@@ -188,6 +195,8 @@ const ProjectSettings = () => {
             }
           }
         })
+
+        return userPoliciesCollection
       } else {
         const activeUser = response.data
         activeUser.data.attributes.user_policies_collection = new Set([
@@ -220,12 +229,18 @@ const ProjectSettings = () => {
   const fetchProjectUsersData = useCallback(() => {
     if (projectMembershipIsEnabled) {
       if (IS_MF_MODE) {
-        fetchActiveUser()
+        Promise.allSettled([fetchActiveUser(), fetchProjectPolicies({ silent: true })])
+          .then(([activeUserResult, policiesResult]) => {
+            if (policiesResult.status === 'fulfilled') return
 
-        fetchProjectPolicies()
-          .catch(() => {
+            const error = policiesResult.reason
+
             setProjectMembersIsShown(false)
             setProjectOwnerIsShown(false)
+
+            if (!isProjectPoliciesAccessDenied(error, activeUserResult.value)) {
+              showErrorNotification(dispatch, error, 'Failed to fetch project members')
+            }
           })
           .finally(() =>
             membersDispatch({
@@ -252,6 +267,7 @@ const ProjectSettings = () => {
       }
     }
   }, [
+    dispatch,
     fetchProjectIdAndOwner,
     fetchProjectMembers,
     fetchProjectPolicies,
