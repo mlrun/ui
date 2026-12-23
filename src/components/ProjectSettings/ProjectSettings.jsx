@@ -43,7 +43,7 @@ import {
   membersReducer
 } from '../../elements/MembersPopUp/membersReducer'
 import projectsIguazioApi from '../../api/projects-iguazio-api'
-import { DANGER_BUTTON, FORBIDDEN_ERROR_STATUS_CODE, TERTIARY_BUTTON } from 'igz-controls/constants'
+import { DANGER_BUTTON, TERTIARY_BUTTON } from 'igz-controls/constants'
 import {
   COMPLETED_STATE,
   IS_MF_MODE,
@@ -211,8 +211,6 @@ const ProjectSettings = () => {
           type: membersActions.SET_ACTIVE_USER,
           payload: activeUser
         })
-
-        return activeUser.data.attributes.user_policies_collection
       }
     })
   }
@@ -231,20 +229,16 @@ const ProjectSettings = () => {
   const fetchProjectUsersData = useCallback(() => {
     if (projectMembershipIsEnabled) {
       if (IS_MF_MODE) {
-        const activeUserRequest = fetchActiveUser().catch(() => null)
+        Promise.allSettled([fetchActiveUser(), fetchProjectPolicies({ silent: true })])
+          .then(([activeUserResult, policiesResult]) => {
+            if (policiesResult.status === 'fulfilled') return
 
-        fetchProjectPolicies({ silent: true })
-          .catch(error => {
+            const error = policiesResult.reason
+
             setProjectMembersIsShown(false)
             setProjectOwnerIsShown(false)
 
-            if (error.response?.status === FORBIDDEN_ERROR_STATUS_CODE) {
-              activeUserRequest.then(activeUserPolicies => {
-                if (!isProjectPoliciesAccessDenied(error, activeUserPolicies)) {
-                  showErrorNotification(dispatch, error, 'Failed to fetch project members')
-                }
-              })
-            } else {
+            if (!isProjectPoliciesAccessDenied(error, activeUserResult.value)) {
               showErrorNotification(dispatch, error, 'Failed to fetch project members')
             }
           })
