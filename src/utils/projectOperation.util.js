@@ -264,9 +264,10 @@ export const trackProjectMutation = (payload, options) => {
 }
 
 /**
- * Handles the compare-and-swap rejection the leader returns when another mutation raced ahead of
- * this one. The project mutation thunks read the current op id before each update, so a retry only
- * has to run the mutation again.
+ * Handles the compare-and-swap rejection (409) returned when another mutation raced ahead of this
+ * one: by the leader for its own mutations, and by MLRun for the settings save, which MLRun
+ * forwards to the leader (ML-13217, until ORIS-5417). The project mutation thunks read the current
+ * op id before each update, so a retry only has to run the mutation again.
  * @param {Object} error - an axios error.
  * @param {string} projectName
  * @param {function} dispatch

@@ -20,8 +20,9 @@ such restriction.
 import { iguazioHttpClient, mainHttpClientV2 } from '../httpClient'
 import {
   toOrcaCreatePayload,
-  toOrcaStatePayload,
-  toOrcaUpdatePayload
+  toOrcaStatePayload
+  // TODO (ORIS-5417): uncomment together with `editProject` and `updateProject` below
+  // toOrcaUpdatePayload
 } from '../utils/orcaProjectPayload.util'
 
 const PROJECTS_URL = '/v1/projects/projects'
@@ -42,6 +43,13 @@ const checkProjectIsEmptyInMlrun = project =>
 // Project mutations are served by the leader (Orca) rather than by MLRun. Each one answers 202 with
 // the project body, whose `status.opId` identifies the operation to track. Reads deliberately stay
 // on MLRun, so only these keys override the MLRun api.
+//
+// TEMPORARY WORKAROUND (ML-13217): `editProject` and `updateProject` are commented out below, so
+// the MLRun api serves them. Orca owns only the common project fields and rejects MLRun-only ones
+// (artifact path, source, params, ...), so MLRun saves the whole project itself and forwards a
+// change of the common fields to Orca, with the CAS check on `status.op_id`. It answers 200, so
+// there is no operation to track.
+// TODO (ORIS-5417): uncomment them once Orca manages follower-specific settings in phase 2.
 export const orcaProjectMutations = {
   changeProjectState: (project, state) =>
     iguazioHttpClient.patch(
@@ -49,6 +57,11 @@ export const orcaProjectMutations = {
       toOrcaStatePayload(state, project)
     ),
   createProject: postData => iguazioHttpClient.post(PROJECTS_URL, toOrcaCreatePayload(postData)),
+  // TODO (ORIS-5417): uncomment once Orca manages follower-specific settings (see above)
+  // editProject: (projectName, data) =>
+  //   iguazioHttpClient.put(`${PROJECTS_URL}/${projectName}`, toOrcaUpdatePayload(data)),
+  // updateProject: (projectName, data) =>
+  //   iguazioHttpClient.patch(`${PROJECTS_URL}/${projectName}`, toOrcaUpdatePayload(data)),
   // TODO: Orca does not honour `x-mlrun-deletion-strategy` yet, so a non-empty project cannot be
   // refused and re-confirmed the way MLRun does. The header is sent already so that the existing
   // confirmation flow starts working unchanged once the leader adds support.
@@ -60,11 +73,7 @@ export const orcaProjectMutations = {
           'x-mlrun-deletion-strategy': deleteNonEmpty ? 'cascade' : 'restricted'
         }
       })
-    ),
-  editProject: (projectName, data) =>
-    iguazioHttpClient.put(`${PROJECTS_URL}/${projectName}`, toOrcaUpdatePayload(data)),
-  updateProject: (projectName, data) =>
-    iguazioHttpClient.patch(`${PROJECTS_URL}/${projectName}`, toOrcaUpdatePayload(data))
+    )
 }
 
 const orcaProjectsApi = {

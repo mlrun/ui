@@ -25,8 +25,8 @@ import { test_port, test_url, workerHeaders } from '../../../config.js'
 // proxies to the mock server (`VITE_ORIS_API_URL`, vite.config.mjs and tests/config.js). The mock serves the leader's
 // (Orca) project and membership endpoints there (tests/mockServer/orcaMock.js).
 const ORIS_API_URL = `http://${test_url}:${test_port}/oris-mlrun/api/v1`
-// Like the leader's ProjectState enum: only these may be requested
-export const ORCA_DESIRED_STATES = { online: 2, archived: 4 }
+// The leader's ProjectState enum names the app sends (ORIS-5710): only these may be requested
+export const ORCA_DESIRED_STATES = { online: 'online', archived: 'archived' }
 
 const orisHttpClient = axios.create({ validateStatus: () => true })
 
@@ -156,6 +156,23 @@ export const recordLeaderPolicyReads = (page, reads) => {
 
     if (match && request.method() === 'GET') {
       reads.push({ project: decodeURIComponent(match[1]), status: response.status() })
+    }
+  })
+}
+
+// Records the settings saves the app sends to MLRun (PUT `/api/v1/projects/<name>`, ML-13217) with their response
+// status, newest last. Until ORIS-5417 they go to MLRun, which forwards a change of the common fields to the leader
+export const recordMlrunProjectSaves = (page, saves) => {
+  page.on('response', response => {
+    const request = response.request()
+    const match = new URL(request.url()).pathname.match(/\/api\/v1\/projects\/([^/]+)$/)
+
+    if (match && request.method() === 'PUT') {
+      saves.push({
+        project: decodeURIComponent(match[1]),
+        body: request.postDataJSON(),
+        status: response.status()
+      })
     }
   })
 }

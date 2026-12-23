@@ -33,7 +33,7 @@ such restriction.
  */
 
 import crypto from 'node:crypto'
-import { cloneDeep, random, remove } from 'lodash-es'
+import { cloneDeep, isEmpty, isEqual, isPlainObject, random, remove } from 'lodash-es'
 
 const DEFAULT_FAILURE_ERROR = 'simulated sync failure, retrying'
 
@@ -93,6 +93,7 @@ function registerOrcaMock(
   app,
   {
     iguazioApiUrl,
+    mlrunAPIIngress,
     projects,
     projectsSummary,
     secretKeys,
@@ -109,16 +110,19 @@ function registerOrcaMock(
    *
    *   - Every mutation answers 202 with the project body, whose `status.opId` identifies the
    *     operation. The outcome is then polled from the trackable-actions endpoint (ML-12907).
-   *   - Bodies are flat, not MLRun's `{metadata, spec}`: the endpoints are a gRPC-gateway proxy
-   *     that rejects unknown fields. `desiredState` is a protobuf enum taken as an integer.
+   *   - Writes take the nested `{metadata, spec, status}` resource the reads return (ORIS-4572),
+   *     which `normalizeProjectWriteBody` maps onto the flat options message. A field Orca does
+   *     not own, e.g. MLRun-only `spec.artifact_path`, is a 400 naming it. `desiredState` is a
+   *     protobuf enum, sent by name (ORIS-5710): its numbers differ between Orca branches.
    *   - PATCH and PUT require `owner`. Existing projects also need a compare-and-swap witness
-   *     `prevOpId` holding the leader's current op id; a stale witness is 409. PUT upserts when
-   *     the project is absent and ignores prevOpId; PATCH returns 404.
+   *     holding the leader's current op id, sent as `status.opId` (or the flat `prevOpId`); a
+   *     stale witness is 409. PUT upserts when the project is absent and ignores the witness;
+   *     PATCH returns 404.
    */
 
-  // The leader's ProjectState enum: 0 unspecified, 1 creating, 2 online, 3 deleting, 4 archived.
-  const ORCA_ONLINE_STATE = 2
-  const ORCA_ARCHIVED_STATE = 4
+  // The leader's ProjectState enum, by name (ORIS-5710)
+  const ORCA_ONLINE_STATE = 'online'
+  const ORCA_ARCHIVED_STATE = 'archived'
 
   // Keyed by op id, mirroring the real `sync-project` execution ({status: {state, lastError}}).
   const trackableActionExecutions = {}
@@ -231,9 +235,28 @@ function registerOrcaMock(
     res.send(project)
   }
 
-  // Fields the leader's update accepts; it is strict and rejects anything else (e.g. MLRun-only
-  // `artifact_path`) with 400.
-  const ORCA_UPDATE_FIELDS = [
+  // The fields Orca writes in each section of the project resource (see `projectResourceBodyTransform`
+  // in Orca). `status.opId` is the CAS witness and maps to `prevOpId`.
+  const ORCA_WRITABLE_FIELDS = {
+    metadata: ['name', 'labels', 'annotations'],
+    spec: ['owner', 'description', 'desiredState', 'desired_state']
+  }
+  // What a read returns but a write may carry back unchanged: dropped, not rejected.
+  const ORCA_READ_ONLY_FIELDS = {
+    metadata: ['created'],
+    spec: [],
+    status: [
+      'state',
+      'phase',
+      'opId',
+      'op_id',
+      'createdAt',
+      'updatedAt',
+      'created_at',
+      'updated_at'
+    ]
+  }
+  const ORCA_FLAT_FIELDS = [
     'name',
     'owner',
     'prevOpId',
@@ -243,24 +266,75 @@ function registerOrcaMock(
     'desiredState'
   ]
 
-  function checkUpdateFields(req, res) {
-    const unknownField = Object.keys(req.body).find(key => !ORCA_UPDATE_FIELDS.includes(key))
+  function sendBadRequest(res, errorMessage) {
+    res.status(400).send({ status: { errorMessage, statusCode: 400 } })
+  }
+
+  // Mirrors Orca's project body transform: maps the nested resource onto the flat options message
+  // (a flat field wins), drops what a read returns, rejects any other field with a 400 naming it and
+  // answers 409 when the body names another project than the path. Replaces `req.body` with the
+  // flat message and returns false after answering with an error.
+  function normalizeProjectWriteBody(req, res) {
+    const { metadata, spec, status, ...flat } = req.body ?? {}
+    const sections = { metadata, spec, status }
+    const nested = {}
+
+    for (const [section, value] of Object.entries(sections)) {
+      if (value === undefined) continue
+
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        sendBadRequest(res, `Field must be an object: ${section}`)
+
+        return false
+      }
+
+      for (const [field, fieldValue] of Object.entries(value)) {
+        if (section === 'status' && field === 'opId') {
+          nested.prevOpId = fieldValue
+        } else if (ORCA_WRITABLE_FIELDS[section]?.includes(field)) {
+          nested[field === 'desired_state' ? 'desiredState' : field] = fieldValue
+        } else if (!ORCA_READ_ONLY_FIELDS[section].includes(field)) {
+          sendBadRequest(res, `Unsupported field: ${section}.${field}`)
+
+          return false
+        }
+      }
+    }
+
+    const unknownField = Object.keys(flat).find(key => !ORCA_FLAT_FIELDS.includes(key))
 
     if (unknownField) {
-      res.status(400).send({
+      sendBadRequest(
+        res,
+        `Failed to convert request body to proto message: unknown field "${unknownField}"`
+      )
+
+      return false
+    }
+
+    const body = { ...nested, ...flat }
+
+    if (req.params.name && body.name && body.name !== req.params.name) {
+      res.status(409).send({
         status: {
-          errorMessage: `Failed to convert request body to proto message: unknown field "${unknownField}"`,
-          statusCode: 400
+          errorMessage: 'Conflict between name in body and name in path',
+          statusCode: 409
         }
       })
 
       return false
     }
 
+    if (req.params.name) body.name = req.params.name
+
+    req.body = body
+
     return true
   }
 
   function createOrcaProject(req, res) {
+    if (!normalizeProjectWriteBody(req, res)) return
+
     const existingProject = findProject(req.body.name)
 
     if (existingProject?.status.state === 'deleting') {
@@ -308,7 +382,7 @@ function registerOrcaMock(
     }
 
     if (
-      !checkUpdateFields(req, res) ||
+      !normalizeProjectWriteBody(req, res) ||
       !checkDesiredState(req, res) ||
       !checkCasWitness(req, res, project)
     ) {
@@ -323,7 +397,7 @@ function registerOrcaMock(
   }
 
   function putOrcaProject(req, res) {
-    if (!checkUpdateFields(req, res) || !checkDesiredState(req, res)) return
+    if (!normalizeProjectWriteBody(req, res) || !checkDesiredState(req, res)) return
 
     let project = findProject(req.params.name)
 
@@ -602,6 +676,76 @@ function registerOrcaMock(
 
   /* ====================== end ORIS project membership (Orca) ====================== */
 
+  /* ============== ORIS settings save through MLRun (ML-13217, until ORIS-5417) ==============
+   *
+   * Orca owns only the common project fields, so the settings save goes to MLRun's
+   * `PUT /projects/:project` with the whole project. MLRun stores it and forwards a change of the
+   * common fields to the leader, with the CAS check on `status.op_id`: a stale one is 409, and an
+   * update of MLRun-only fields alone is not forwarded. It answers 200 once done, so there is no
+   * operation for the UI to track. Only the ORIS UI sends `status.op_id` (the leader's op id, read
+   * right before the save). A body without it, from the app outside ORIS, simply replaces the
+   * project, as MLRun does, even for the seeded leader projects that have an op id.
+   */
+
+  const ORCA_COMMON_FIELDS = [
+    ['metadata', 'labels'],
+    ['metadata', 'annotations'],
+    ['spec', 'owner'],
+    ['spec', 'description']
+  ]
+
+  // null, undefined and an empty map all mean "none"
+  const normalizeCommonValue = value =>
+    value == null || (isPlainObject(value) && isEmpty(value)) ? undefined : value
+
+  const haveCommonFieldsChanged = (stored, body) =>
+    ORCA_COMMON_FIELDS.some(
+      ([section, field]) =>
+        !isEqual(
+          normalizeCommonValue(stored[section]?.[field]),
+          normalizeCommonValue(body[section]?.[field])
+        )
+    )
+
+  function storeMlrunProject(req, res) {
+    const index = projects.projects.findIndex(
+      project => project.metadata.name === req.params.project
+    )
+
+    if (index === -1) {
+      res
+        .status(404)
+        .send({ detail: `MLRunNotFoundError('Project ${req.params.project} not found')` })
+      return
+    }
+
+    const stored = projects.projects[index]
+    const project = cloneDeep(req.body)
+
+    const witness = project.status?.op_id
+
+    if (witness != null && haveCommonFieldsChanged(stored, project)) {
+      if (witness !== stored.status?.opId) {
+        res.status(409).send({
+          detail: `MLRunConflictError('CAS mismatch: stored op_id ${stored.status?.opId} does not match prev_op_id ${witness}')`
+        })
+        return
+      }
+
+      if (project.spec?.owner && project.spec.owner !== stored.spec.owner) {
+        moveOwnerRole(stored, project.spec.owner)
+      }
+
+      startOperation(stored)
+    }
+
+    // the status is the server's: the op id is the leader's current one
+    project.status = stored.status
+    projects.projects[index] = project
+
+    res.send(project)
+  }
+
   /* ====================== end ORIS project lifecycle (Orca) ====================== */
 
   // Served under the platform prefix (what `/iguazio/api` is proxied to) and under `/oris`, the
@@ -621,6 +765,8 @@ function registerOrcaMock(
     app.get(`${prefix}/api/v1/profile/search-users-metadata`, searchUsersMetadata)
     app.get(`${prefix}/api/v1/profile/search-groups-metadata`, searchGroupsMetadata)
   })
+
+  app.put(`${mlrunAPIIngress}/projects/:project`, storeMlrunProject)
 }
 
 export { registerOrcaMock }
