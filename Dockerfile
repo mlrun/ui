@@ -32,7 +32,7 @@ RUN echo "${COMMIT_HASH}" > ./build/COMMIT_HASH && \
     echo "${DATE}" > ./build/BUILD_DATE
 
 # production stage
-FROM nginx/nginx-unprivileged:1.31.9-alpine3.24 AS production-stage
+FROM nginx/nginx-unprivileged:1.31.11-alpine3.24 AS production-stage
 
 ARG GIT_COMMIT_SHA
 LABEL org.opencontainers.image.revision=$GIT_COMMIT_SHA
@@ -42,9 +42,11 @@ ARG GID=101
 
 USER root
 # curl/libcurl are unused at runtime and the patched build (8.21.0-r0) is not yet
-# published to the Alpine 3.23 repos, so remove them entirely to clear the CVEs
+# published to the Alpine 3.23 repos, so remove them entirely to clear the CVEs.
+# nginx-module-xslt (the only user of libxslt) is never loaded (no load_module), and
+# libxslt has unfixed CVEs in Alpine 3.24, so remove it as well
 RUN apk update --no-cache && apk upgrade --no-cache \
- && apk del curl libcurl \
+ && apk del curl libcurl nginx-module-xslt \
  && rm -f /etc/nginx/conf.d/default.conf
 
 USER $UID

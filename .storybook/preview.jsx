@@ -17,9 +17,27 @@ illegal under applicable law, and the grant of the foregoing license
 under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
+import React from 'react'
+import { Provider } from 'react-redux'
+
 import 'igz-controls/scss/common.scss'
 import '../src/scss/main.scss'
+import '../src/tailwind.css'
+// Same Prism grammars that src/App.jsx registers for the app
+import 'prismjs'
+import 'prismjs/components/prism-yaml.min.js'
+import 'prismjs/components/prism-json.min.js'
+import 'prismjs/components/prism-python.min.js'
 
-export const parameters = {
-  actions: { argTypesRegex: '^on[A-Z].*' }
-}
+import toolkitStore from '../src/store/toolkitStore'
+
+export const decorators = [
+  Story => (
+    <Provider store={toolkitStore}>
+      {/* `ml-app` and `mlrun-tw-scope` scope mlrun's styles and Tailwind utilities, as in App.jsx */}
+      <div className="ml-app mlrun-tw-scope">
+        <Story />
+      </div>
+    </Provider>
+  )
+]
