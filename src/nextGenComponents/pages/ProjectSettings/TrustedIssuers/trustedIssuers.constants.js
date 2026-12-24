@@ -33,9 +33,9 @@ export const TRUSTED_ISSUERS_TEXTS = {
   DELETE_TITLE: 'Delete trusted issuer?',
   getDeleteMessage: name =>
     `You are trying to delete the trusted issuer "${name}". Deleted issuers cannot be restored.`,
-  ADD_SUCCESS: 'Issuer added successfully',
+  ADD_SUCCESS: 'Issuer created successfully',
   EDIT_SUCCESS: 'Issuer edited successfully',
-  ADD_ERROR: 'Failed to add issuer',
+  ADD_ERROR: 'Failed to create issuer',
   EDIT_ERROR: 'Failed to edit issuer',
   DELETE_SUCCESS: 'Issuer deleted successfully',
   DELETE_ERROR: 'Failed to delete issuer',

@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Copy, Pencil, Trash2 } from 'lucide-react'
+import { Copy } from 'lucide-react'
+import DeleteIcon from 'igz-controls/images/delete.svg?react'
+import EditIcon from 'igz-controls/images/edit.svg?react'
 import { fn } from 'storybook/test'
 
 import RowActions from './RowActions'
@@ -11,9 +13,9 @@ const meta = {
   component: RowActions,
   args: {
     actions: [
-      { label: 'Edit', icon: Pencil, onClick: fn() },
+      { label: 'Edit', icon: EditIcon, onClick: fn() },
       { label: 'Copy', icon: Copy, onClick: fn() },
-      { label: 'Delete', icon: Trash2, variant: 'danger', onClick: fn() }
+      { label: 'Delete', icon: DeleteIcon, variant: 'danger', onClick: fn() }
     ]
   },
   argTypes: {
@@ -48,10 +50,10 @@ export const InlineWithDisabledAction: Story = {
   args: {
     display: 'inline',
     actions: [
-      { label: 'Edit', icon: Pencil, onClick: fn() },
+      { label: 'Edit', icon: EditIcon, onClick: fn() },
       {
         label: 'Delete',
-        icon: Trash2,
+        icon: DeleteIcon,
         variant: 'danger',
         disabled: true,
         tooltip: 'Used by 3 functions. Remove it from those functions first.',

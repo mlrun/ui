@@ -46,7 +46,7 @@ const renderDialog = (props = {}) => {
   const onClose = vi.fn()
   const onSaved = vi.fn()
 
-  renderWithProviders(
+  const { router } = renderWithProviders(
     <TrustedIssuerDialog
       issuer={null}
       existingNames={['partner-acme']}
@@ -58,7 +58,7 @@ const renderDialog = (props = {}) => {
     dispatch
   )
 
-  return { onClose, onSaved }
+  return { onClose, onSaved, router }
 }
 
 const getNotificationMessages = () => dispatch.mock.calls.map(([action]) => action.payload?.message)
@@ -122,7 +122,7 @@ describe('TrustedIssuerDialog', () => {
     )
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(onSaved).toHaveBeenCalled()
-    expect(getNotificationMessages()).toEqual(['Issuer added successfully'])
+    expect(getNotificationMessages()).toEqual(['Issuer created successfully'])
   })
 
   it('shows the errors of a taken name and a non-https issuer URL, and does not submit', async () => {
@@ -235,6 +235,46 @@ describe('TrustedIssuerDialog', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 
+  it('shows a rejected save out of the scrolled fields, where it is always in sight', async () => {
+    storeTrustedIssuer.mockRejectedValue({ response: { status: 400, data: { detail: 'Failed' } } })
+    renderDialog({ issuer })
+
+    typeInto('identity_claim', 'email')
+    await save()
+
+    expect(screen.getByTestId('dialog-body')).not.toContainElement(
+      screen.getByTestId('trusted-issuer-save-error')
+    )
+  })
+
+  it('hides the no-audience warning as soon as an audience is typed', () => {
+    renderDialog()
+
+    const tagsInput = screen.getByTestId('audiences-form-tags-input')
+
+    fireEvent.change(tagsInput, { target: { value: 'f' } })
+
+    expect(screen.queryByTestId('no-audience-warning')).not.toBeInTheDocument()
+    expect(screen.getByTestId('audiences-form-field-hint')).toHaveTextContent('Allowed Audience')
+
+    fireEvent.change(tagsInput, { target: { value: '' } })
+
+    expect(screen.getByTestId('no-audience-warning')).toBeInTheDocument()
+  })
+
+  it.each([
+    'https:idp.example.com',
+    'https:/idp.example.com',
+    'https:\\\\idp.example.com',
+    'https:///idp.example.com'
+  ])('rejects %s: it is sent as typed, not as a browser would repair it', url => {
+    renderDialog()
+
+    typeInto('issuer_url', url)
+
+    expect(getFailingRules('issuer_url')).toEqual(['Must be an absolute https:// URL'])
+  })
+
   it.each([
     ['an uppercase letter', 'Bank-customers', /Valid characters/],
     ['an underscore', 'bank_customers', /Valid characters/],
@@ -271,6 +311,68 @@ describe('TrustedIssuerDialog', () => {
 
     expect(onClose).toHaveBeenCalledTimes(2)
     expect(storeTrustedIssuer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Cancel', () => fireEvent.click(screen.getByTestId('trusted-issuer-cancel'))],
+    ['the close icon', () => fireEvent.click(screen.getByTestId('dialog-close-button'))],
+    [
+      'Escape',
+      () => fireEvent.keyDown(screen.getByTestId('trusted-issuer-dialog'), { key: 'Escape' })
+    ]
+  ])('asks before %s discards the changes', (_, close) => {
+    const { onClose } = renderDialog()
+
+    typeInto('name', 'bank-customers')
+    close()
+
+    expect(screen.getByTestId('confirm-dialog')).toHaveTextContent('All changes will be lost')
+
+    fireEvent.click(screen.getByTestId('confirm-dialog-cancel'))
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('confirm-dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('name-form-input')).toHaveValue('bank-customers')
+
+    close()
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks before an audience typed but not added yet is discarded', () => {
+    const { onClose } = renderDialog({ issuer })
+
+    fireEvent.change(screen.getByTestId('audiences-form-tags-input'), { target: { value: 'aud' } })
+    fireEvent.click(screen.getByTestId('trusted-issuer-cancel'))
+
+    expect(screen.getByTestId('confirm-dialog')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it("asks before the browser's Back leaves the changes", async () => {
+    const { router } = renderDialog()
+
+    typeInto('name', 'bank-customers')
+    await act(() => router.navigate(-1))
+
+    fireEvent.click(screen.getByTestId('confirm-dialog-cancel'))
+
+    expect(router.state.location.pathname).toBe('/projects/default/settings/trusted-issuers')
+    expect(screen.getByTestId('name-form-input')).toHaveValue('bank-customers')
+
+    await act(() => router.navigate(-1))
+    await act(async () => fireEvent.click(screen.getByTestId('confirm-dialog-confirm')))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects'))
+  })
+
+  it("does not ask on the browser's Back with no changes", async () => {
+    const { router } = renderDialog()
+
+    await act(() => router.navigate(-1))
+
+    expect(router.state.location.pathname).toBe('/projects')
   })
 
   it('treats a taken name with a trailing space as taken', () => {
@@ -358,6 +460,9 @@ describe('TrustedIssuerDialog', () => {
 
     expect(saveButton).toBeDisabled()
     expect(screen.getByTestId('trusted-issuer-cancel')).toBeDisabled()
+    // the fields are locked under a loader: a change made now would be lost
+    expect(screen.getByTestId('loader')).toBeInTheDocument()
+    expect(screen.getByTestId('dialog-body')).toHaveAttribute('inert')
 
     fireEvent.keyDown(screen.getByTestId('trusted-issuer-dialog'), { key: 'Escape' })
     fireEvent.click(screen.getByTestId('dialog-close-button'))
@@ -375,8 +480,11 @@ describe('TrustedIssuerDialog', () => {
       'Live issuer check failed'
     )
     expect(saveButton).toBeEnabled()
+    expect(screen.queryByTestId('loader')).not.toBeInTheDocument()
+    expect(screen.getByTestId('dialog-body')).not.toHaveAttribute('inert')
 
     fireEvent.click(screen.getByTestId('trusted-issuer-cancel'))
+    fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
 
     expect(onClose).toHaveBeenCalledTimes(1)
   })

@@ -28,7 +28,11 @@ const NoData = ({ children, description = '', message }) => {
       data-testid="no-data"
       className="flex flex-1 flex-col items-center justify-center gap-2 w-full h-full min-h-[150px] text-center wrap-break-word"
     >
-      <h3 className="text-lg font-bold text-igz-primary">{message || NO_DATA_DEFAULT_MESSAGE}</h3>
+      <h3
+        className={`font-bold text-igz-primary ${description ? 'm-0 text-xl leading-normal' : 'text-lg'}`}
+      >
+        {message || NO_DATA_DEFAULT_MESSAGE}
+      </h3>
       {description && (
         <p
           className="m-0 max-w-[720px] text-[15px] text-igz-primary"
@@ -37,7 +41,7 @@ const NoData = ({ children, description = '', message }) => {
           {description}
         </p>
       )}
-      {children && <div className="mt-2">{children}</div>}
+      {children && <div className="mt-4">{children}</div>}
     </div>
   )
 }

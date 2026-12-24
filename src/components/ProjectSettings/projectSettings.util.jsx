@@ -306,15 +306,23 @@ export const isProjectMembersTabShown = (
   return userIsProjectOwner || isActiveUserProjectAdmin(membersState) || userIsProjectSecurityAdmin
 }
 
+// Takes the Promise.allSettled results. A 403 on the policies is an answer: the user is below Admin.
+// Any other failure says nothing about the user's role.
+export const isActiveUserRoleUnknown = (activeUserResult, policiesResult) =>
+  policiesResult.status === 'rejected'
+    ? policiesResult.reason?.response?.status !== FORBIDDEN_ERROR_STATUS_CODE
+    : activeUserResult.status === 'rejected'
+
 // Only the project Owner and Admin can change trusted issuers (the backend grants the
 // trusted-issuers permission to these two roles only). Without membership data there is
 // nothing to decide on, so the backend's 403 is the guard, as on the Secrets tab.
 export const canManageTrustedIssuers = (
   projectMembershipIsEnabled,
   userIsProjectOwner,
-  membersState
+  membersState,
+  userRoleIsUnknown = false
 ) => {
-  if (!projectMembershipIsEnabled) {
+  if (!projectMembershipIsEnabled || userRoleIsUnknown) {
     return true
   }
 

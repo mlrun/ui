@@ -73,6 +73,22 @@ describe('BadgeCell', () => {
     expect(screen.getByTestId('badge-cell-hidden-badges').className).toContain('max-w-')
   })
 
+  it('cuts a neutral badge wider than the cell, with its value as a title, instead of only "+1"', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      return this.dataset.testid === 'badge-cell' ? 100 : (this.textContent?.length ?? 0) * 10
+    })
+    const audience = 'https://agents.example.com/api/v1'
+
+    render(<BadgeCell badges={[{ key: audience }]} variant="neutral" />)
+
+    const value = await screen.findByTitle(audience)
+
+    expect(value.className).toContain('truncate')
+    expect(screen.queryByTestId('badge-cell-overflow')).not.toBeInTheDocument()
+  })
+
   it('renders nothing without badges', () => {
     const { container } = render(<BadgeCell badges={[]} />)
 

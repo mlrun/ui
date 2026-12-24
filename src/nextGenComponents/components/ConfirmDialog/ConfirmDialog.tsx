@@ -2,6 +2,7 @@ import { type ReactNode } from 'react'
 
 import { Button } from '../../ui/button'
 import {
+  APP_OVERLAY_CLASSES,
   Dialog,
   DialogBody,
   DialogContent,
@@ -40,11 +41,14 @@ const ConfirmDialog = ({
   return (
     <Dialog open={open} onOpenChange={isOpen => !isOpen && !loading && onCancel()}>
       <DialogContent
-        className="w-[480px] max-w-[90vw] gap-4 p-5 outline-none"
+        className="w-[477px] max-w-[90vw] [&_[data-slot=dialog-close]_svg]:size-6 gap-[15px] border-0 p-5 outline-none"
+        overlayClassName={APP_OVERLAY_CLASSES}
         data-testid="confirm-dialog"
       >
         <DialogHeader className="border-b-0 p-0 pr-8">
-          <DialogTitle className="m-0 text-2xl font-normal leading-7">{title}</DialogTitle>
+          <DialogTitle className="m-0 text-2xl font-normal leading-7 tracking-normal">
+            {title}
+          </DialogTitle>
         </DialogHeader>
         <DialogBody className="my-0 px-0">
           <DialogDescription
@@ -57,6 +61,7 @@ const ConfirmDialog = ({
         <DialogFooter className="gap-2.5 px-0 pt-1 pb-0 sm:space-x-0">
           <Button
             variant="secondary"
+            className="min-w-[90px]"
             disabled={loading}
             onClick={onCancel}
             data-testid="confirm-dialog-cancel"
@@ -65,6 +70,7 @@ const ConfirmDialog = ({
           </Button>
           <Button
             variant={confirmVariant}
+            className="min-w-[90px]"
             disabled={loading}
             onClick={onConfirm}
             data-testid="confirm-dialog-confirm"

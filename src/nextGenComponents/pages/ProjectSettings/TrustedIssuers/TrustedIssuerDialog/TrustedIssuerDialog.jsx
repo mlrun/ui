@@ -19,11 +19,13 @@ such restriction.
 */
 import { useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
-import { FORM_ERROR } from 'final-form'
+import { createForm, FORM_ERROR } from 'final-form'
 import { Form } from 'react-final-form'
 import {
   Alert,
+  APP_OVERLAY_CLASSES,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogBody,
   DialogContent,
@@ -32,7 +34,8 @@ import {
   DialogTitle,
   FormInputField,
   FormTagsInput,
-  getValidationRules
+  getValidationRules,
+  Loader
 } from 'nextGenComponents'
 
 import CollapsibleSection from '../../../../shared/CollapsibleSection/CollapsibleSection'
@@ -48,8 +51,7 @@ import {
   hasIssuerChanges
 } from './trustedIssuerDialog.util'
 import { useStoreTrustedIssuer } from '../hooks/useStoreTrustedIssuer.hook'
-
-const SAVE_BUTTON_CLASSES = 'disabled:border-0 disabled:bg-primary/50 disabled:text-white'
+import { useUnsavedChangesConfirm } from '../hooks/useUnsavedChangesConfirm.hook'
 
 // Mounted while open: every opening starts from the issuer's current values. In edit mode the name and the issuer URL
 // are locked
@@ -83,23 +85,35 @@ const TrustedIssuerDialog = ({ issuer, existingNames, projectName, onClose, onSa
       }
     })
 
+  const [form] = useState(() => createForm({ initialValues, onSubmit: submitIssuer }))
+  const { isConfirmOpen, requestClose, keepEditing, discardChanges } = useUnsavedChangesConfirm(
+    () => Boolean(audienceDraft) || hasIssuerChanges(initialValues, form.getState().values),
+    onClose
+  )
+
   return (
-    <Form initialValues={initialValues} onSubmit={submitIssuer}>
+    <Form form={form} onSubmit={submitIssuer}>
       {({ errors, handleSubmit, hasValidationErrors, submitError, submitting, values }) => (
         // a save in progress belongs to this dialog: it can't be closed meanwhile
-        <Dialog open onOpenChange={isOpen => !isOpen && !submitting && onClose()}>
+        <Dialog open onOpenChange={isOpen => !isOpen && !submitting && requestClose()}>
           <DialogContent
-            className="w-[700px] max-w-[90vw]"
+            // a fixed height: Save stays in place when a hint or a section changes its height
+            className="h-[880px] w-[700px] max-w-[90vw] [&_[data-slot=dialog-close]_svg]:size-6"
+            overlayClassName={APP_OVERLAY_CLASSES}
             data-testid="trusted-issuer-dialog"
             aria-describedby={undefined}
           >
-            <DialogHeader className="min-h-[92px] items-center justify-center px-12 py-0">
+            <DialogHeader className="min-h-[92px] shrink-0 items-center justify-center px-12 py-0">
               <DialogTitle className="text-center text-2xl font-bold leading-normal">
                 {isEditMode ? TEXTS.EDIT_TITLE : TEXTS.ADD_TITLE}
               </DialogTitle>
             </DialogHeader>
-            <form className="flex min-h-0 flex-col" noValidate onSubmit={handleSubmit}>
-              <DialogBody className="my-0 gap-6 overflow-y-auto px-8 pt-6 pb-4">
+            <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={handleSubmit}>
+              <DialogBody
+                className="my-0 gap-6 overflow-y-auto px-8 pt-6 pb-4"
+                // a change made while it saves would be lost
+                inert={submitting}
+              >
                 <FormInputField
                   name="name"
                   label={TEXTS.NAME_LABEL}
@@ -127,7 +141,7 @@ const TrustedIssuerDialog = ({ issuer, existingNames, projectName, onClose, onSa
                   placeholder={TEXTS.AUDIENCE_PLACEHOLDER}
                   onDraftChange={setAudienceDraft}
                   hint={
-                    values.audiences?.length ? (
+                    values.audiences?.length || audienceDraft ? (
                       TEXTS.AUDIENCE_HINT
                     ) : (
                       <Alert variant="warning" className="mt-1" data-testid="no-audience-warning">
@@ -158,32 +172,32 @@ const TrustedIssuerDialog = ({ issuer, existingNames, projectName, onClose, onSa
                     validationRules={urlValidationRules}
                   />
                 </CollapsibleSection>
-                {submitError && (
+              </DialogBody>
+              {/* out of the scrolled fields: always in sight */}
+              {submitError && (
+                <div className="max-h-32 shrink-0 overflow-y-auto px-8 pt-4">
                   <Alert variant="error" data-testid="trusted-issuer-save-error">
                     {submitError}
                   </Alert>
-                )}
-              </DialogBody>
-              <DialogFooter className="gap-4 px-8 pt-4 pb-8 sm:space-x-0">
+                </div>
+              )}
+              <DialogFooter className="shrink-0 gap-4 px-8 pt-4 pb-8 sm:space-x-0">
                 <Button
                   type="button"
                   variant="secondary"
                   disabled={submitting}
-                  onClick={onClose}
+                  onClick={requestClose}
                   data-testid="trusted-issuer-cancel"
                 >
                   {TEXTS.CANCEL}
                 </Button>
                 <Button
                   type="submit"
-                  className={SAVE_BUTTON_CLASSES}
                   disabled={
                     // not `invalid`, which also counts the last save's error: a rejected save can be tried again
                     submitting ||
                     hasValidationErrors ||
-                    (isEditMode &&
-                      !hasIssuerChanges(initialValues, values) &&
-                      !audienceDraft.trim())
+                    (isEditMode && !hasIssuerChanges(initialValues, values) && !audienceDraft)
                   }
                   data-testid="trusted-issuer-save"
                 >
@@ -191,6 +205,15 @@ const TrustedIssuerDialog = ({ issuer, existingNames, projectName, onClose, onSa
                 </Button>
               </DialogFooter>
             </form>
+            {submitting && <Loader mode="section" />}
+            <ConfirmDialog
+              open={isConfirmOpen}
+              title={TEXTS.UNSAVED_TITLE}
+              message={TEXTS.UNSAVED_MESSAGE}
+              confirmLabel={TEXTS.UNSAVED_CONFIRM}
+              onCancel={keepEditing}
+              onConfirm={discardChanges}
+            />
           </DialogContent>
         </Dialog>
       )}

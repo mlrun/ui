@@ -39,7 +39,12 @@ const Alert = ({ children, className, variant, 'data-testid': testId = 'alert' }
   const Icon = ICONS[variant ?? 'info']
 
   return (
-    <div role="alert" data-testid={testId} className={cn(alertVariants({ variant }), className)}>
+    <div
+      // announced at once, for a failure only: a warning or an info is a part of the page
+      role={variant === 'error' ? 'alert' : undefined}
+      data-testid={testId}
+      className={cn(alertVariants({ variant }), className)}
+    >
       <Icon aria-hidden="true" />
       <div className="min-w-0 wrap-break-word">{children}</div>
     </div>

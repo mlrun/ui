@@ -120,7 +120,7 @@ Feature: Project lifecycle and settings in ORIS mode
             | name       | bank-customers                          |
             | issuer_url | https://login.bank.com/realms/customers |
         Then verify if "Notification_Popup" popup dialog appears
-        Then "Notification_Popup" element on "Notification_Popup" should contain "Issuer added successfully" value
+        Then "Notification_Popup" element on "Notification_Popup" should contain "Issuer created successfully" value
         Then the trusted issuers table is shown
         Then "bank-customers" trusted issuer has no audience set
         Then "bank-customers" trusted issuer is shown with "–" usage

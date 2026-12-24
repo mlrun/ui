@@ -4,13 +4,13 @@ import { render, screen } from '@testing-library/react'
 import Alert from './Alert'
 
 describe('Alert', () => {
-  it('shows the message as an info alert by default', () => {
+  it('shows the message as an info by default, which is not announced as an alert', () => {
     render(<Alert>Changes apply to new deployments only.</Alert>)
 
-    const alert = screen.getByRole('alert')
+    const alert = screen.getByTestId('alert')
 
+    expect(alert).not.toHaveAttribute('role')
     expect(alert).toHaveTextContent('Changes apply to new deployments only.')
-    expect(alert).toHaveAttribute('data-testid', 'alert')
     expect(alert.className).toContain('bg-igz-tab-active-bg')
     expect(alert.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })

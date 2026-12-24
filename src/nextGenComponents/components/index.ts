@@ -14,6 +14,7 @@ export { default as TimeFilterDropdown } from './TimeFilterDropdown'
 
 export { Button } from '../ui/button'
 export {
+  APP_OVERLAY_CLASSES,
   Dialog,
   DialogBody,
   DialogClose,

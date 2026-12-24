@@ -221,8 +221,8 @@ const DataTable = <TData extends RowData>({
                                 isPlain || header.column.getIsSorted()
                                   ? 'font-bold'
                                   : 'font-normal',
-                                // a column that can't be sorted keeps the header color, not the browser's gray
-                                isPlain && 'disabled:text-inherit'
+                                // the header's text, not the browser's own size and color of a button
+                                isPlain && 'text-sm leading-4 text-inherit'
                               )}
                               data-testid={`data-table-header-button-${header.column.columnDef.header}`}
                             >

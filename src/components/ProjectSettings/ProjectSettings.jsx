@@ -20,6 +20,7 @@ such restriction.
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocation, useNavigate, useParams } from 'react-router'
+import { isEmpty } from 'lodash-es'
 
 import ProjectSettingsGeneral from '../../elements/ProjectSettingsGeneral/ProjectSettingsGeneral'
 import ProjectSettingsMembers from '../../elements/ProjectSettingsMembers/ProjectSettingsMembers'
@@ -32,6 +33,7 @@ import { Button, ConfirmDialog, Loader } from 'igz-controls/components'
 import {
   generateMembers,
   isActiveUserProjectMember,
+  isActiveUserRoleUnknown,
   canManageTrustedIssuers,
   isProjectMembersTabShown,
   isProjectPoliciesAccessDenied,
@@ -63,6 +65,7 @@ import './projectSettings.scss'
 const ProjectSettings = () => {
   const [projectMembersIsShown, setProjectMembersIsShown] = useState(false)
   const [projectOwnerIsShown, setProjectOwnerIsShown] = useState(false)
+  const [userRoleIsUnknown, setUserRoleIsUnknown] = useState(false)
   const [confirmData, setConfirmData] = useState(null)
   const [membersState, membersDispatch] = useReducer(membersReducer, initialMembersState)
   const location = useLocation()
@@ -72,7 +75,9 @@ const ProjectSettings = () => {
   const deletingProjectsRef = useRef({})
   const terminatePollRef = useRef(null)
   const projectStore = useSelector(state => state.projectStore)
-  const frontendSpec = useSelector(store => store.appStore.frontendSpec)
+  const { frontendSpec, frontendSpecPopupIsOpened: frontendSpecIsFailed } = useSelector(
+    store => store.appStore
+  )
 
   const projectMembershipIsEnabled = useMemo(
     () =>
@@ -99,9 +104,20 @@ const ProjectSettings = () => {
   )
 
   const trustedIssuersCanBeManaged = useMemo(
-    () => canManageTrustedIssuers(projectMembershipIsEnabled, userIsProjectOwner, membersState),
-    [userIsProjectOwner, membersState, projectMembershipIsEnabled]
+    () =>
+      canManageTrustedIssuers(
+        projectMembershipIsEnabled,
+        userIsProjectOwner,
+        membersState,
+        userRoleIsUnknown
+      ),
+    [userIsProjectOwner, membersState, projectMembershipIsEnabled, userRoleIsUnknown]
   )
+
+  // whether the roles matter is known only once the frontend spec is fetched
+  const trustedIssuersRoleIsLoading = projectMembershipIsEnabled
+    ? membersState.loading
+    : isEmpty(frontendSpec) && !frontendSpecIsFailed
 
   const fetchProjectPolicies = useCallback(
     ({ silent = false } = {}) => {
@@ -239,6 +255,8 @@ const ProjectSettings = () => {
       if (IS_MF_MODE) {
         Promise.allSettled([fetchActiveUser(), fetchProjectPolicies({ silent: true })])
           .then(([activeUserResult, policiesResult]) => {
+            setUserRoleIsUnknown(isActiveUserRoleUnknown(activeUserResult, policiesResult))
+
             if (policiesResult.status === 'fulfilled') return
 
             const error = policiesResult.reason
@@ -513,7 +531,12 @@ const ProjectSettings = () => {
           ) : params.pageTab === PROJECTS_SETTINGS_SECRETS_TAB ? (
             <ProjectSettingsSecrets setNotification={setNotification} />
           ) : params.pageTab === PROJECTS_SETTINGS_TRUSTED_ISSUERS_TAB ? (
-            <TrustedIssuersTab key={params.projectName} canManage={trustedIssuersCanBeManaged} />
+            <TrustedIssuersTab
+              key={params.projectName}
+              canManage={trustedIssuersCanBeManaged}
+              // without project membership the roles are never fetched, and `loading` stays true
+              isRoleLoading={trustedIssuersRoleIsLoading}
+            />
           ) : (
             <ProjectSettingsGeneral
               changeOwnerCallback={changeOwnerCallback}

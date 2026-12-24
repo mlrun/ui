@@ -82,8 +82,9 @@ const CollapsibleSection = ({
         </div>
         <span
           className={cn(
-            'text-igz-primary',
             isPlain ? 'text-base font-bold' : 'text-body',
+            // after the size: `cn` takes `text-body` for a color, and the last color wins
+            'text-igz-primary',
             !isPlain && (isOpen ? 'font-semibold' : 'font-normal')
           )}
         >
@@ -91,9 +92,8 @@ const CollapsibleSection = ({
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent
-        forceMount={keepMounted || undefined}
         // Radix keeps a force-mounted content visible: closed, it is hidden here
-        hidden={keepMounted && !isOpen ? true : undefined}
+        {...(keepMounted && { forceMount: true, hidden: !isOpen })}
         data-testid={`collapsible-content-${title}`}
       >
         <div className={isPlain ? 'pt-2' : 'pl-6 pr-5 pb-6'}>{children}</div>

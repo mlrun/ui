@@ -17,7 +17,8 @@ illegal under applicable law, and the grant of the foregoing license
 under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
-import { Pencil, Trash2 } from 'lucide-react'
+import DeleteIcon from 'igz-controls/images/delete.svg?react'
+import EditIcon from 'igz-controls/images/edit.svg?react'
 
 import {
   NO_VALUE,
@@ -52,13 +53,12 @@ export const getIssuerRowActions = (issuer, usage, { onEdit, onDelete }) => {
   return [
     {
       label: TEXTS.EDIT_ACTION,
-      icon: Pencil,
+      icon: EditIcon,
       onClick: () => onEdit(issuer)
     },
     {
       label: TEXTS.DELETE_ACTION,
-      icon: Trash2,
-      variant: 'danger',
+      icon: DeleteIcon,
       disabled: Boolean(deleteHint),
       tooltip: deleteHint,
       onClick: () => onDelete(issuer)

@@ -405,6 +405,9 @@ const validationRules = {
             // a browser may accept a space in the host (Chromium encodes it as %20), the backend doesn't
             if (/\s/.test(value.trim())) return false
 
+            // `new URL` repairs missing or wrong slashes (e.g. https:idp.io), the value is sent as typed
+            if (!/^https:\/\/[^/\\]/i.test(value.trim())) return false
+
             try {
               const url = new URL(value)
 

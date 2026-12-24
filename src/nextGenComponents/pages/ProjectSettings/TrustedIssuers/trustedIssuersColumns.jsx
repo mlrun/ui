@@ -26,8 +26,10 @@ import { isNamesOnlyIssuer } from './trustedIssuers.util'
 
 // The accessors are the sort values, the cells show the issuer. DataTable gives every column but the first its size's
 // share of the sizes' total: with a total of 1400, Issuer URL, Audience and Used by get their design widths in the
-// 1400px table, and the name takes the rest
-export const getTrustedIssuersColumns = ({ usageByName, onRetryUsage }) => [
+// 1400px table, and the name takes the rest.
+// A row is an issuer with its `usage`. The columns must not depend on the counts: DataTable renders a cell function as a
+// component, so new columns would mount every cell again (an open popover closes, the focus is lost)
+export const getTrustedIssuersColumns = ({ onRetryUsage }) => [
   {
     id: 'name',
     header: 'Name',
@@ -77,12 +79,9 @@ export const getTrustedIssuersColumns = ({ usageByName, onRetryUsage }) => [
     header: 'Used by',
     size: 136,
     // a count that is not known yet sorts below the unused issuers
-    accessorFn: issuer => usageByName[issuer.name]?.count ?? -1,
+    accessorFn: issuer => issuer.usage?.count ?? -1,
     cell: ({ row }) => (
-      <UsedByCell
-        usage={usageByName[row.original.name]}
-        onRetry={() => onRetryUsage(row.original.name)}
-      />
+      <UsedByCell usage={row.original.usage} onRetry={() => onRetryUsage(row.original.name)} />
     )
   }
 ]

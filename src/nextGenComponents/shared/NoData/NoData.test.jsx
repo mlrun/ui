@@ -27,6 +27,7 @@ describe('NoData', () => {
     render(<NoData />)
 
     expect(screen.getByTestId('no-data')).toHaveTextContent('No data to show')
+    expect(screen.getByText('No data to show').className).toContain('text-lg')
     expect(screen.queryByTestId('no-data-description')).not.toBeInTheDocument()
   })
 
@@ -37,7 +38,7 @@ describe('NoData', () => {
       </NoData>
     )
 
-    expect(screen.getByText('No trusted issuers yet')).toBeInTheDocument()
+    expect(screen.getByText('No trusted issuers yet').className).toContain('text-xl')
     expect(screen.getByTestId('no-data-description')).toHaveTextContent(
       'Add your identity provider.'
     )

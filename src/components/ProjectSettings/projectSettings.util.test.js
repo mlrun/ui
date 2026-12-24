@@ -25,6 +25,7 @@ import {
   getHighestRole,
   getMemberDisplayName,
   isActiveUserProjectMember,
+  isActiveUserRoleUnknown,
   isProjectMembersTabShown,
   isProjectPoliciesAccessDenied,
   tabs,
@@ -331,6 +332,21 @@ describe('canManageTrustedIssuers (MF mode)', () => {
 
   it('leaves the decision to the backend when project membership is disabled', () => {
     expect(canManageTrustedIssuers(false, false, buildState({ members: [] }))).toBe(true)
+  })
+})
+
+describe('isActiveUserRoleUnknown', () => {
+  const fulfilled = { status: 'fulfilled' }
+  const rejectedWith = status => ({ status: 'rejected', reason: { response: { status } } })
+
+  it.each([
+    ['both requests succeed', fulfilled, fulfilled, false],
+    ['the policies are forbidden', fulfilled, rejectedWith(403), false],
+    ['the policies request fails', fulfilled, rejectedWith(500), true],
+    ['the policies request gets no response', fulfilled, { status: 'rejected', reason: {} }, true],
+    ['the active user request fails', rejectedWith(500), fulfilled, true]
+  ])('when %s', (_, activeUserResult, policiesResult, expected) => {
+    expect(isActiveUserRoleUnknown(activeUserResult, policiesResult)).toBe(expected)
   })
 })
 

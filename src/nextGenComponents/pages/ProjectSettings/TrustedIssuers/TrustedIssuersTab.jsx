@@ -33,13 +33,18 @@ import { useDeleteTrustedIssuer } from './hooks/useDeleteTrustedIssuer.hook'
 import { useIssuersUsage } from './hooks/useIssuersUsage.hook'
 import { useTrustedIssuers } from './hooks/useTrustedIssuers.hook'
 
-const TrustedIssuersTab = ({ canManage }) => {
+const TrustedIssuersTab = ({ canManage, isRoleLoading = false }) => {
   const { projectName = '' } = useParams()
   // undefined: closed, null: adding an issuer, an issuer: editing it
   const [dialogIssuer, setDialogIssuer] = useState(undefined)
   const { issuers, isLoading, error, refetch } = useTrustedIssuers(projectName)
   const issuerNames = useMemo(() => issuers.map(({ name }) => name), [issuers])
   const { usageByName, retryUsage } = useIssuersUsage(projectName, issuerNames)
+  // the counts come with the rows, so an arrived count updates the cells instead of mounting them again
+  const rows = useMemo(
+    () => issuers.map(issuer => ({ ...issuer, usage: usageByName[issuer.name] })),
+    [issuers, usageByName]
+  )
   const { issuerToDelete, isConfirmOpen, isDeleting, requestDelete, cancelDelete, confirmDelete } =
     useDeleteTrustedIssuer(projectName, {
       onDeleted: refetch,
@@ -48,12 +53,12 @@ const TrustedIssuersTab = ({ canManage }) => {
     })
 
   const columns = useMemo(
-    () => getTrustedIssuersColumns({ usageByName, onRetryUsage: retryUsage }),
-    [retryUsage, usageByName]
+    () => getTrustedIssuersColumns({ onRetryUsage: retryUsage }),
+    [retryUsage]
   )
 
-  const getRowActions = issuer =>
-    getIssuerRowActions(issuer, usageByName[issuer.name], {
+  const getRowActions = ({ usage, ...issuer }) =>
+    getIssuerRowActions(issuer, usage, {
       onEdit: setDialogIssuer,
       onDelete: requestDelete
     })
@@ -71,9 +76,10 @@ const TrustedIssuersTab = ({ canManage }) => {
       data-testid="trusted-issuers-tab"
     >
       {/* a reload keeps the table under the loader */}
-      {isLoading && <Loader mode="section" />}
-      {issuers.length > 0 && (
-        <div className="flex min-h-0 max-w-[1400px] flex-1 flex-col">
+      {(isLoading || isRoleLoading) && <Loader mode="section" />}
+      {issuers.length > 0 && !isRoleLoading && (
+        // inert while it reloads: an issuer edited from the old list would overwrite the change just saved
+        <div className="flex min-h-0 flex-1 flex-col" inert={isLoading}>
           <h2 className="m-0 text-xl font-black leading-normal">{TEXTS.TITLE}</h2>
           <div className="mb-4 flex min-h-10 shrink-0 items-center justify-between gap-4">
             <p className="m-0 text-[15px]" data-testid="trusted-issuers-description">
@@ -81,9 +87,12 @@ const TrustedIssuersTab = ({ canManage }) => {
             </p>
             {addButton}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col" data-testid="trusted-issuers-table">
+          <div
+            className="flex min-h-0 max-w-[1400px] flex-1 flex-col"
+            data-testid="trusted-issuers-table"
+          >
             <DataTable
-              data={issuers}
+              data={rows}
               columns={columns}
               initialSorting={DEFAULT_SORTING}
               rowActions={canManage ? getRowActions : undefined}
@@ -93,7 +102,7 @@ const TrustedIssuersTab = ({ canManage }) => {
           </div>
         </div>
       )}
-      {issuers.length === 0 && !isLoading && (
+      {issuers.length === 0 && !isLoading && !isRoleLoading && (
         <div
           className="flex flex-col pt-[120px]"
           data-testid={error ? 'trusted-issuers-error' : 'trusted-issuers-empty'}
@@ -136,7 +145,9 @@ const TrustedIssuersTab = ({ canManage }) => {
 
 TrustedIssuersTab.propTypes = {
   // Owner or Admin of the project: can add, edit and delete. Otherwise the tab is read-only
-  canManage: PropTypes.bool.isRequired
+  canManage: PropTypes.bool.isRequired,
+  // `canManage` is not known yet: the loader is shown instead of a read-only tab
+  isRoleLoading: PropTypes.bool
 }
 
 export default TrustedIssuersTab

@@ -25,7 +25,10 @@ const OVERFLOW_BADGE_WIDTH: Record<NonNullable<BadgeVariant>, number> = {
   default: 36,
   neutral: 44
 }
-const BADGE_GAP = 4
+const BADGE_GAP: Record<NonNullable<BadgeVariant>, number> = {
+  default: 4,
+  neutral: 8
+}
 
 const formatLabel = (badge: BadgeItem, delimiter: string) => {
   if (!badge.value) return badge.key
@@ -59,15 +62,16 @@ const BadgeCell = ({
       return
     }
 
+    const gap = BADGE_GAP[variant]
     const badgeElements = measure.children
     let totalWidth = 0
     let count = 0
 
     for (let i = 0; i < badgeElements.length; i++) {
-      const badgeWidth = (badgeElements[i] as HTMLElement).offsetWidth + BADGE_GAP
+      const badgeWidth = (badgeElements[i] as HTMLElement).offsetWidth + gap
       const needsOverflow = i < badges.length - 1
       const availableWidth = needsOverflow
-        ? containerWidth - OVERFLOW_BADGE_WIDTH[variant] - BADGE_GAP
+        ? containerWidth - OVERFLOW_BADGE_WIDTH[variant] - gap
         : containerWidth
 
       if (totalWidth + badgeWidth <= availableWidth) {
@@ -78,7 +82,8 @@ const BadgeCell = ({
       }
     }
 
-    setVisibleCount(Math.max(count, 0))
+    // a neutral badge can be cut, so the first one is always shown: "+1" alone would tell nothing
+    setVisibleCount(variant === 'neutral' ? Math.max(count, 1) : count)
   }, [badges.length, maxVisible, variant])
 
   const cancelThrottledCalculate = useCallback(() => {
@@ -132,7 +137,11 @@ const BadgeCell = ({
     <div
       ref={containerRef}
       data-testid="badge-cell"
-      className={cn('relative flex items-center gap-1 min-w-0 overflow-hidden', className)}
+      className={cn(
+        'relative flex items-center min-w-0 overflow-hidden',
+        isNeutral ? 'gap-2' : 'gap-1',
+        className
+      )}
     >
       <div
         ref={measureRef}
@@ -153,7 +162,14 @@ const BadgeCell = ({
           key={`${badge.key}-${index}`}
           label={formatLabel(badge, delimiter)}
           variant={variant}
-        />
+          className={isNeutral ? 'min-w-0' : undefined}
+        >
+          {isNeutral ? (
+            <span className="truncate" title={formatLabel(badge, delimiter)}>
+              {formatLabel(badge, delimiter)}
+            </span>
+          ) : undefined}
+        </Badge>
       ))}
 
       {hiddenCount > 0 && (
@@ -167,7 +183,7 @@ const BadgeCell = ({
               className={cn(
                 badgeVariants({ variant }),
                 'justify-center cursor-pointer border-0',
-                isNeutral && FOCUS_RING_CLASSES
+                isNeutral && ['shrink-0', FOCUS_RING_CLASSES]
               )}
             >
               +{hiddenCount}

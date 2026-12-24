@@ -19,7 +19,7 @@ such restriction.
 */
 import PropTypes from 'prop-types'
 import { render } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { Provider } from 'react-redux'
 import { TooltipProvider } from 'nextGenComponents'
 
@@ -58,16 +58,22 @@ export const createStoreWrapper = dispatch => {
   return StoreWrapper
 }
 
-// The app's providers: Redux, the router with the project in the path, the tooltips
-export const renderWithProviders = (element, dispatch = () => {}) =>
-  render(
+// The app's providers: Redux, the router with the project in the path, the tooltips. Returns the router too
+export const renderWithProviders = (element, dispatch = () => {}) => {
+  const router = createMemoryRouter(
+    [
+      { path: '/projects', element: null },
+      { path: '/projects/:projectName/settings/:pageTab', element }
+    ],
+    { initialEntries: ['/projects', '/projects/default/settings/trusted-issuers'] }
+  )
+  const result = render(
     <Provider store={createTestStore(dispatch)}>
       <TooltipProvider>
-        <MemoryRouter initialEntries={['/projects/default/settings/trusted-issuers']}>
-          <Routes>
-            <Route path="/projects/:projectName/settings/:pageTab" element={element} />
-          </Routes>
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </TooltipProvider>
     </Provider>
   )
+
+  return { ...result, router }
+}

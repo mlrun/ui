@@ -19,6 +19,9 @@ const DialogPortal = ({
 
 const DialogClose = DialogPrimitive.Close
 
+// the overlay of the app's pop-ups (igz-controls PopUpDialog, `$mineshaftTwo`), for `overlayClassName`
+const APP_OVERLAY_CLASSES = 'bg-[#333]/75'
+
 function DialogOverlay({
   className,
   children,
@@ -46,6 +49,7 @@ function DialogContent({
   children,
   showCloseButton = true,
   closeOnOutsideClick = false,
+  overlayClassName,
   onPointerDownOutside,
   onInteractOutside,
   ref,
@@ -53,10 +57,11 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   closeOnOutsideClick?: boolean
+  overlayClassName?: string
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay>
+      <DialogOverlay className={overlayClassName}>
         <DialogPrimitive.Content
           aria-describedby={undefined}
           ref={ref}
@@ -166,6 +171,7 @@ function DialogDescription({
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 
 export {
+  APP_OVERLAY_CLASSES,
   Dialog,
   DialogPortal,
   DialogOverlay,
