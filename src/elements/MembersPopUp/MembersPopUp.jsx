@@ -37,10 +37,16 @@ import {
   buildProjectMembershipMF,
   getRoleOptions,
   initialNewMembersRole,
+  isMembershipOutdated,
   DELETE_MODIFICATION
 } from './membersPopUp.util'
+import {
+  generateMembers,
+  isActiveUserProjectMember
+} from '../../components/ProjectSettings/projectSettings.util'
 import { isIgzVersionCompatible } from '../../utils/isIgzVersionCompatible'
 import { membersActions } from './membersReducer'
+import { setNotification } from 'igz-controls/reducers/notificationReducer'
 import { showErrorNotification } from 'igz-controls/utils/notification.util'
 
 import { IS_MF_MODE, USER_GROUP_ROLE, USER_ROLE } from '../../constants'
@@ -52,6 +58,9 @@ import User from 'igz-controls/images/user.svg?react'
 import Users from 'igz-controls/images/users.svg?react'
 
 import './membersPopUp.scss'
+
+const OUTDATED_MEMBERS_MESSAGE =
+  'Your changes were not saved because the project members were changed elsewhere. Review the refreshed list and try again.'
 
 const MembersPopUp = ({ changeMembersCallback, membersDispatch, membersState }) => {
   const [membersData, setMembersData] = useState(membersState)
@@ -101,45 +110,55 @@ const MembersPopUp = ({ changeMembersCallback, membersDispatch, membersState }) 
     setMembersData(state => ({ ...state, members: membersCopy }))
   }
 
-  const applyMembersChangesMF = () => {
-    const projectName = membersData.projectInfo.id
-    const body = {
-      membership: buildProjectMembershipMF(
-        membersState.projectAuthorizationRoles,
-        membersData.members
-      ),
-      override: true
-    }
+  const showApplyError = error => {
+    const customErrorMsg =
+      error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
+        ? 'Missing edit permission for the project'
+        : getErrorMsg(error, 'Failed to edit project data')
 
-    membersDispatch({
-      type: membersActions.SET_MEMBERS,
-      payload: membersData.members
-    })
+    showErrorNotification(dispatch, error, '', customErrorMsg, () => applyMembersChanges())
+  }
+
+  const showOutdatedMembers = policiesResponse => {
+    generateMembers(policiesResponse, membersDispatch, membersData.projectInfo.id)
+    membersDispatch({ type: membersActions.GET_PROJECT_USERS_DATA_END })
+    dispatch(
+      setNotification({
+        status: 400,
+        id: Math.random(),
+        message: OUTDATED_MEMBERS_MESSAGE
+      })
+    )
+  }
+
+  const saveMembership = membership => {
+    const { activeUser, members, projectInfo } = membersData
+    const remainingMembers = members.filter(member => member.modification !== DELETE_MODIFICATION)
+
+    return projectsIguazioApi
+      .setProjectMembership(projectInfo.id, { membership, override: true })
+      .then(() => changeMembersCallback(isActiveUserProjectMember(activeUser, remainingMembers)))
+  }
+
+  const applyMembersChangesMF = () => {
+    const { members, projectInfo } = membersData
+    const loadedPolicies = membersState.projectAuthorizationRoles
+    const membershipToSave = buildProjectMembershipMF(loadedPolicies, members)
+
+    membersDispatch({ type: membersActions.SET_MEMBERS, payload: members })
+    membersDispatch({ type: membersActions.GET_PROJECT_USERS_DATA_BEGIN })
 
     projectsIguazioApi
-      .setProjectMembership(projectName, body)
-      .then(() => {
-        const activeUsername = membersData.activeUser.data?.attributes?.username
-        const userIsStillMember = membersData.members?.some(
-          member =>
-            member.modification !== DELETE_MODIFICATION &&
-            (member.id === activeUsername ||
-              (member.type === USER_GROUP_ROLE &&
-                membersData.activeUser.data?.attributes?.user_group_ids?.has(member.id)))
-        )
-
-        changeMembersCallback(userIsStillMember)
-      })
+      .getProjectPolicies(projectInfo.id)
+      .then(policiesResponse =>
+        isMembershipOutdated(loadedPolicies, policiesResponse.data.items || [], membershipToSave)
+          ? showOutdatedMembers(policiesResponse)
+          : saveMembership(membershipToSave)
+      )
       .catch(error => {
-        const customErrorMsg =
-          error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-            ? 'Missing edit permission for the project'
-            : getErrorMsg(error, 'Failed to edit project data')
-
-        showErrorNotification(dispatch, error, '', customErrorMsg, () => applyMembersChanges())
+        membersDispatch({ type: membersActions.GET_PROJECT_USERS_DATA_END })
+        showApplyError(error)
       })
-
-    handleOnClose()
   }
 
   const applyMembersChangesIGZ3 = () => {
@@ -241,14 +260,7 @@ const MembersPopUp = ({ changeMembersCallback, membersDispatch, membersState }) 
 
         changeMembersCallback(response.data.data.id, validMember || userIsProjectSecurityAdmin)
       })
-      .catch(error => {
-        const customErrorMsg =
-          error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-            ? 'Missing edit permission for the project'
-            : getErrorMsg(error, 'Failed to edit project data')
-
-        showErrorNotification(dispatch, error, '', customErrorMsg, () => applyMembersChanges())
-      })
+      .catch(showApplyError)
 
     handleOnClose()
   }
@@ -269,7 +281,7 @@ const MembersPopUp = ({ changeMembersCallback, membersDispatch, membersState }) 
 
   const discardChanges = event => {
     event.stopPropagation()
-    setMembersData(membersState)
+    setMembersData({ ...membersState, members: membersState.membersOriginal })
     handleOnClose()
   }
 

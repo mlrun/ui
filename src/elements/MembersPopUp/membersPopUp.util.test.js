@@ -19,7 +19,11 @@ such restriction.
 */
 import { describe, expect, it } from 'vitest'
 
-import { buildProjectMembershipMF, DELETE_MODIFICATION } from './membersPopUp.util'
+import {
+  buildProjectMembershipMF,
+  DELETE_MODIFICATION,
+  isMembershipOutdated
+} from './membersPopUp.util'
 
 const policy = (displayName, role, memberIds) => ({
   spec: { displayName, role },
@@ -107,5 +111,41 @@ describe('buildProjectMembershipMF', () => {
     expect(
       buildProjectMembershipMF([{ spec: { displayName: 'Admin', role: 'admin' } }], members)
     ).toEqual({ admin: { values: ['new-user'] } })
+  })
+})
+
+describe('isMembershipOutdated', () => {
+  const loaded = [
+    policy('Owner', 'owner', ['o']),
+    policy('Admin', 'admin', ['a', 'b']),
+    policy('Viewer', 'viewer', ['c'])
+  ]
+  const withMembers = (admins, viewers) => [
+    policy('Admin', 'admin', admins),
+    policy('Viewer', 'viewer', viewers)
+  ]
+  const membership = buildProjectMembershipMF(loaded, [member('c', 'Viewer', DELETE_MODIFICATION)])
+
+  it('ignores the order, roles without members and the Owner role, which a save never replaces', () => {
+    const current = [
+      ...withMembers(['b', 'a'], ['c']).reverse(),
+      { spec: { displayName: 'Editor', role: 'editor' } },
+      policy('Owner', 'owner', ['new-owner'])
+    ]
+
+    expect(isMembershipOutdated(loaded, current, membership)).toBe(false)
+  })
+
+  it.each([
+    ['added', ['a', 'b'], ['c', 'd']],
+    ['removed', ['a'], ['c']],
+    ['moved to another role', ['a'], ['b', 'c']],
+    ['given one more role', ['a', 'b'], ['a', 'c']]
+  ])('detects a member that was %s', (_, admins, viewers) => {
+    expect(isMembershipOutdated(loaded, withMembers(admins, viewers), membership)).toBe(true)
+  })
+
+  it('accepts members that already match the membership being saved', () => {
+    expect(isMembershipOutdated(loaded, withMembers(['a', 'b'], []), membership)).toBe(false)
   })
 })
