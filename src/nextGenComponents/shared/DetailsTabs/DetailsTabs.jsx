@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
   Button,
   cn
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 import { ArrowLeft, MoreVertical } from 'lucide-react'
 
 const TITLE_FONT_SIZE = 'text-[22px] leading-7'

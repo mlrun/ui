@@ -27,7 +27,7 @@ import {
   ScrollArea,
   Separator,
   cn
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 
 import CollapsibleSection from '../CollapsibleSection/CollapsibleSection'
 import useContainerWidth from './useContainerWidth.hook'

@@ -19,7 +19,7 @@ such restriction.
 */
 import React, { useCallback, useState } from 'react'
 import PropTypes from 'prop-types'
-import { cn } from 'igz-controls/nextGenComponents'
+import { cn } from 'nextGenComponents'
 import { ChevronRight } from 'lucide-react'
 
 const ExpandableRow = ({ row, renderExpanded, defaultExpanded = false }) => {

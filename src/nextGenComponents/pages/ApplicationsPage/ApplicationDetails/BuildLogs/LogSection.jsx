@@ -23,7 +23,7 @@ import PropTypes from 'prop-types'
 import CopyIcon from 'igz-controls/images/copy-to-clipboard-icon.svg?react'
 import CheckIcon from 'igz-controls/images/double-check.svg?react'
 import LogsBlock from '../../../../shared/LogsBlock/LogsBlock'
-import { Loader } from 'igz-controls/nextGenComponents'
+import { Loader } from 'nextGenComponents'
 
 const LogSection = ({ title, logs, isLoading, loadingMessage, isCopied, onCopy }) => (
   <div

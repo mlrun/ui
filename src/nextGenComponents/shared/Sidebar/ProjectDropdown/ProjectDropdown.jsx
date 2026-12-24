@@ -37,7 +37,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 import { generateProjectsList } from '../../../../utils/projects'
 
 import HomepageIcon from 'igz-controls/images/mlrun-project-home.svg?react'

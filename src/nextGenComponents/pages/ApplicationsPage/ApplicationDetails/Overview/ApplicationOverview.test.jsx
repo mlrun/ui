@@ -26,7 +26,7 @@ import ApplicationOverview from './ApplicationOverview'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   cn: (...args) => args.filter(Boolean).join(' '),
   Separator: () => <hr data-testid="separator" />,
   Tooltip: props => <>{props.children}</>,

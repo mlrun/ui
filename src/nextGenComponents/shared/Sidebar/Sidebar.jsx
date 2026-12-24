@@ -26,7 +26,7 @@ import {
   SidebarHeader,
   SidebarMenu,
   SidebarSeparator
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 import { getFooterLinks, getLinks } from './navbarList.util'
 import PropTypes from 'prop-types'
 import ProjectDropdown from './ProjectDropdown'

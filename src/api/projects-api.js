@@ -33,6 +33,16 @@ const mlrunProjectsApi = {
         'x-mlrun-deletion-strategy': deleteNonEmpty ? 'cascade' : 'restricted'
       }
     }),
+  // creates the issuer or replaces the one with the same name: there is no partial update (PATCH)
+  storeTrustedIssuer: (project, issuer, config) =>
+    mainHttpClient.post(`/projects/${project}/trusted-issuers`, issuer, config),
+  deleteTrustedIssuer: (project, name, config) =>
+    mainHttpClient.delete(
+      `/projects/${project}/trusted-issuers/${encodeURIComponent(name)}`,
+      config
+    ),
+  getTrustedIssuers: (project, config) =>
+    mainHttpClient.get(`/projects/${project}/trusted-issuers`, config),
   deleteSecret: (project, key) =>
     mainHttpClient.delete(`/projects/${project}/secrets?provider=kubernetes&secret=${key}`),
   editProject: (project, data) => mainHttpClient.put(`/projects/${project}`, data),

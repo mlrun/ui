@@ -19,7 +19,7 @@ such restriction.
 */
 import { useCallback, useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
-import { Input, TimeFilterDropdown, FilterPopover } from 'igz-controls/nextGenComponents'
+import { Input, TimeFilterDropdown, FilterPopover } from 'nextGenComponents'
 
 import SearchIcon from 'igz-controls/images/search2-icon.svg?react'
 

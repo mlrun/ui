@@ -23,8 +23,8 @@
 @config '../tailwind.config.js';
 
 @source './nextGenComponents';
-@source not './nextGenComponents/**/*.test.{js,jsx}';
-@source './igz-controls/nextGenComponents';
+@source not './nextGenComponents/**/*.test.{js,jsx,ts,tsx}';
+@source not './nextGenComponents/**/*.stories.{js,jsx,ts,tsx}';
 
 @layer base {
   .ml-app,

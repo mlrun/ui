@@ -18,7 +18,7 @@ under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
 import PropTypes from 'prop-types'
-import { StatsCard, Tooltip, TooltipContent, TooltipTrigger } from 'igz-controls/nextGenComponents'
+import { StatsCard, Tooltip, TooltipContent, TooltipTrigger } from 'nextGenComponents'
 import { Loader2 } from 'lucide-react'
 
 const FAILED_TOOLTIP_TEXT = 'Error, Unhealthy'

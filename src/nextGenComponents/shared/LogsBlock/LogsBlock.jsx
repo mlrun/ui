@@ -19,7 +19,7 @@ such restriction.
 */
 import React from 'react'
 import PropTypes from 'prop-types'
-import { cn } from 'igz-controls/nextGenComponents'
+import { cn } from 'nextGenComponents'
 
 import LogRow from './LogRow'
 

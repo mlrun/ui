@@ -19,7 +19,7 @@ such restriction.
 */
 import React from 'react'
 import PropTypes from 'prop-types'
-import { Tooltip, TooltipContent, TooltipTrigger } from 'igz-controls/nextGenComponents'
+import { Tooltip, TooltipContent, TooltipTrigger } from 'nextGenComponents'
 import { HelpCircle } from 'lucide-react'
 
 import { TOOLTIP_COLLISION_PADDING, TOOLTIP_DELAY_MS } from './applicationConfiguration.constants'

@@ -66,6 +66,7 @@ import run from './data/run.json' with { type: 'json' }
 import itemsCatalog from './data/itemsCatalog.json' with { type: 'json' }
 import pipelines from './data/pipelines.json' with { type: 'json' }
 import secretKeysData from './data/secretKeys.json' with { type: 'json' }
+import trustedIssuersData from './data/trustedIssuers.json' with { type: 'json' }
 import pipelineIDs from './data/piplineIDs.json' with { type: 'json' }
 import schedules from './data/schedules.json' with { type: 'json' }
 import funcs from './data/funcs.json' with { type: 'json' }
@@ -251,6 +252,9 @@ const secretKeyTemplate = {
 // Mock constants
 // Map instead of a plain object: project names come from requests
 const secretKeys = new Map(Object.entries(secretKeysData))
+// project name -> list of trusted issuers (ML-13215), served by orcaMock.js. `used_by` is mock-only: the functions
+// that use the issuer, which the Nuclio counter of getNuclioFunctions answers from
+const trustedIssuers = new Map(Object.entries(trustedIssuersData))
 const mockHome = process.cwd() + '/tests/mockServer'
 const mlrunIngress = '/mlrun-api-ingress.default-tenant.app.vmdev36.lab.iguazeng.com'
 const mlrunAPIIngress = `${mlrunIngress}/api/v1`
@@ -411,6 +415,7 @@ function deleteProjectHandler(req, res, omitResponse) {
     remove(run.data, artifact => artifact.metadata.project === req.params['project'])
     remove(run.data, artifact => artifact.metadata.project === req.params['project'])
     secretKeys.delete(req.params.project)
+    trustedIssuers.delete(req.params.project)
     res.statusCode = 204
   } else {
     res.statusCode = 404
@@ -3017,6 +3022,18 @@ function getMetricsValues(req, res) {
 }
 
 function getNuclioFunctions(req, res) {
+  const issuerName = req.get('x-nuclio-issuer-name')
+
+  // the number of the functions that use the issuer; the mock keeps them with the issuer (see orcaMock.js)
+  if (issuerName !== undefined && req.get('x-nuclio-counter') === 'true') {
+    const usedBy =
+      trustedIssuers
+        .get(req.get('x-nuclio-project-name'))
+        ?.find(issuer => issuer.name === issuerName)?.used_by ?? []
+
+    return res.send({ count: usedBy.length })
+  }
+
   res.send(nuclioFunctions)
 }
 
@@ -3340,6 +3357,7 @@ registerOrcaMock(app, {
   projects,
   projectsSummary,
   secretKeys,
+  trustedIssuers,
   projectTemplate,
   summuryTemplate,
   secretKeyTemplate

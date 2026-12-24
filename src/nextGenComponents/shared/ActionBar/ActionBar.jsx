@@ -23,7 +23,7 @@ import { useSearchParams } from 'react-router'
 import { useDispatch } from 'react-redux'
 import { isEqual, isNil } from 'lodash-es'
 
-import { RefreshButton } from 'igz-controls/nextGenComponents'
+import { RefreshButton } from 'nextGenComponents'
 import {
   ANY_TIME_DATE_OPTION,
   CUSTOM_RANGE_DATE_OPTION,

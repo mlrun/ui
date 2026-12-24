@@ -49,6 +49,16 @@ const nuclioApi = {
 
     return nuclioHttpClient.get('/functions', config)
   },
+  // `{ count }`: only the functions of the project whose HTTP trigger uses the issuer, no function specs
+  getTrustedIssuerFunctionsCount: (project, issuer, { signal } = {}) =>
+    nuclioHttpClient.get('/functions', {
+      headers: {
+        'x-nuclio-project-name': project,
+        'x-nuclio-issuer-name': issuer,
+        'x-nuclio-counter': 'true'
+      },
+      signal
+    }),
   getFunction: (project, name, { signal, enrichApiGateways = false } = {}) => {
     const headers = {
       'x-nuclio-project-name': project

@@ -26,7 +26,7 @@ import DetailsTabs from './DetailsTabs'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   cn: (...args) => args.filter(Boolean).join(' '),
   Tabs: ({ children, value, onValueChange, ...rest }) => {
     void onValueChange

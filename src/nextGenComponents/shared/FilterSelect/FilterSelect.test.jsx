@@ -26,7 +26,7 @@ import FilterSelect from './FilterSelect'
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   Checkbox: ({ checked, onCheckedChange, onClick, className }) => (
     <input
       type="checkbox"

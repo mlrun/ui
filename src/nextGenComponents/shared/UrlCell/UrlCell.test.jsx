@@ -27,7 +27,7 @@ import { buildUrlItems, calculateVisibleCount } from './urlCell.utils'
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   Tooltip: ({ children }) => <div>{children}</div>,
   TooltipTrigger: ({ children }) => <div>{children}</div>,
   TooltipContent: ({ children }) => <div data-testid="tooltip-content">{children}</div>

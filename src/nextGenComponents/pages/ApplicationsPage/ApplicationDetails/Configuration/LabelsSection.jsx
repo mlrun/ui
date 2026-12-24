@@ -18,7 +18,7 @@ under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
 import React, { useMemo } from 'react'
-import { DataTable } from 'igz-controls/nextGenComponents'
+import { DataTable } from 'nextGenComponents'
 
 import NoData from '../../../../shared/NoData/NoData'
 import { getLabelsData } from './applicationConfiguration.util'

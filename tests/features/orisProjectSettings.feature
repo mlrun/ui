@@ -104,5 +104,76 @@ Feature: Project lifecycle and settings in ORIS mode
         When open the "general" tab of "oris-viewer-project" project settings
         And wait load page
         Then the leader answers the policies request of "oris-viewer-project" project with 403
-        And the project settings tabs are "General, Secrets"
+        And the project settings tabs are "General, Secrets, Trusted Issuers"
         And no notification is shown
+
+    @MLORIS
+    @passive
+    @smoke
+    Scenario: MLORIS006 - An owner adds, edits and deletes a trusted issuer
+        * "oris-issuers-project" project is created on the leader by "admin"
+        When open the "trusted-issuers" tab of "oris-issuers-project" project settings
+        And wait load page
+        Then the trusted issuers empty state is shown
+        When add a trusted issuer:
+            | field      | value                                   |
+            | name       | bank-customers                          |
+            | issuer_url | https://login.bank.com/realms/customers |
+        Then verify if "Notification_Popup" popup dialog appears
+        Then "Notification_Popup" element on "Notification_Popup" should contain "Issuer created successfully" value
+        Then the trusted issuers table is shown
+        Then "bank-customers" trusted issuer has no audience set
+        Then "bank-customers" trusted issuer is shown with "–" usage
+        When edit "bank-customers" trusted issuer:
+            | field     | value               |
+            | audiences | fraud-api,loans-api |
+        Then verify if "Notification_Popup" popup dialog appears
+        Then "Notification_Popup" element on "Notification_Popup" should contain "Issuer edited successfully" value
+        Then "bank-customers" trusted issuer has "fraud-api,loans-api" audiences
+        When delete "bank-customers" trusted issuer
+        Then verify if "Notification_Popup" popup dialog appears
+        Then "Notification_Popup" element on "Notification_Popup" should contain "Issuer deleted successfully" value
+        Then the trusted issuers empty state is shown
+
+    @MLORIS
+    @passive
+    @smoke
+    Scenario: MLORIS007 - A failed live issuer check keeps the add form open
+        * "oris-issuers-check-project" project is created on the leader by "admin"
+        When open the "trusted-issuers" tab of "oris-issuers-check-project" project settings
+        And wait load page
+        When add a trusted issuer:
+            | field      | value                      |
+            | name       | broken-idp                 |
+            | issuer_url | https://unreachable.idp.io |
+        Then the trusted issuer modal is still open with the "MLRunBadRequestError('Live issuer check failed: https://unreachable.idp.io is unreachable')" error
+
+    @MLORIS
+    @passive
+    @smoke
+    Scenario: MLORIS008 - An issuer that functions use can't be deleted
+        * the leader adds members to "default" project:
+            | role  | members |
+            | admin | admin   |
+        When open the "trusted-issuers" tab of "default" project settings
+        And wait load page
+        Then "bank-customers" trusted issuer is shown with "3 functions" usage
+        Then "bank-customers" trusted issuer has "ecliptos-agent-api" audiences
+        Then "partner-acme" trusted issuer has no audience set
+        Then deleting "bank-customers" trusted issuer is disabled with the "Used by 3 functions. Remove it from those functions first." hint
+
+    @MLORIS
+    @passive
+    @smoke
+    Scenario: MLORIS009 - A project Editor sees the trusted issuers read-only
+        * "oris-issuers-readonly-project" project is created on the leader by "bob"
+        * the leader adds members to "oris-issuers-readonly-project" project:
+            | role   | members |
+            | editor | admin   |
+        * "okta-prod" trusted issuer is added to "oris-issuers-readonly-project" project on the backend
+        When open the "trusted-issuers" tab of "oris-issuers-readonly-project" project settings
+        And wait load page
+        Then the trusted issuers table is shown
+        Then "okta-prod" trusted issuer is shown with "–" usage
+        Then "okta-prod" trusted issuer shows only its name
+        Then the trusted issuers are read-only

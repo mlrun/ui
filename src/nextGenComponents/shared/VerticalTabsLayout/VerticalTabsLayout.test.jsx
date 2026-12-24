@@ -32,7 +32,7 @@ vi.mock('./useContainerWidth.hook', () => ({
   default: () => [() => {}, mockIsDesktop]
 }))
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   cn: (...args) => args.filter(Boolean).join(' '),
   Tabs: ({ children, value, onValueChange, ...props }) => {
     void onValueChange

@@ -62,7 +62,7 @@ vi.mock('react-redux', () => ({
 let mockSidebarOpen = true
 const mockSetHoverLocked = vi.fn()
 
-vi.mock('igz-controls/nextGenComponents', () => ({
+vi.mock('nextGenComponents', () => ({
   SidebarMenu: ({ children }) => <ul data-testid="sidebar-menu">{children}</ul>,
   SidebarMenuItem: ({ children, className }) => (
     <li data-testid="sidebar-menu-item" className={className}>

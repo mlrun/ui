@@ -25,7 +25,7 @@ import { createPortal } from 'react-dom'
 import ModalContainer from 'react-modal-promise'
 
 import Sidebar from '../../nextGenComponents/shared/Sidebar'
-import { SidebarInset, SidebarProvider } from 'igz-controls/nextGenComponents'
+import { SidebarInset, SidebarProvider } from 'nextGenComponents'
 import HostLeaveGuard from '../../common/HostLeaveGuard/HostLeaveGuard'
 import TokenExpiryBanner from '../../common/TokenExpiryBanner/TokenExpiryBanner'
 import YamlModal from '../../common/YamlModal/YamlModal'

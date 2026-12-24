@@ -29,7 +29,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   TooltipProvider
-} from 'igz-controls/nextGenComponents'
+} from 'nextGenComponents'
 
 import ApplicationCounters from './ApplicationCounters/ApplicationCounters'
 import ApplicationDetails from './ApplicationDetails/ApplicationDetails'

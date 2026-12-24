@@ -18,7 +18,7 @@ under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
 import React, { useCallback, useMemo } from 'react'
-import { cn } from 'igz-controls/nextGenComponents'
+import { cn } from 'nextGenComponents'
 
 import ExpandableSectionTable from './ExpandableSectionTable'
 import {

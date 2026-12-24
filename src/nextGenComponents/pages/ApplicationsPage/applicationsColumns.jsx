@@ -18,7 +18,7 @@ under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
 import { Link } from 'react-router'
-import { Tooltip, TooltipContent, TooltipTrigger } from 'igz-controls/nextGenComponents'
+import { Tooltip, TooltipContent, TooltipTrigger } from 'nextGenComponents'
 import { formatDatetime } from 'igz-controls/utils/datetime.util'
 
 import UrlCell, { buildUrlItems } from '../../shared/UrlCell'

@@ -5,8 +5,8 @@
       "@/*": [
         "src/nextGenComponents/*"
       ],
-      "@igz-controls/*": [
-        "src/igz-controls/nextGenComponents/*"
+      "nextGenComponents": [
+        "src/nextGenComponents/index.ts"
       ],
       "igz-controls/*": [
         "src/igz-controls/*"

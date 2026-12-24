@@ -19,7 +19,7 @@ such restriction.
 */
 import React, { useMemo } from 'react'
 import PropTypes from 'prop-types'
-import { Tooltip, TooltipContent, TooltipTrigger, cn } from 'igz-controls/nextGenComponents'
+import { Tooltip, TooltipContent, TooltipTrigger, cn } from 'nextGenComponents'
 import { formatDatetime } from 'igz-controls/utils/datetime.util'
 
 import DetailsInfoTable from '../../../../shared/DetailsInfoTable/DetailsInfoTable'

@@ -1,0 +1,18 @@
+{
+  "default": [
+    {
+      "name": "bank-customers",
+      "issuer_url": "https://login.bank.com",
+      "audiences": ["ecliptos-agent-api"],
+      "identity_claim": "email",
+      "used_by": ["scorer", "fraud-check", "loan-api"]
+    },
+    {
+      "name": "partner-acme",
+      "issuer_url": "https://auth.acme.io",
+      "audiences": [],
+      "identity_claim": "sub",
+      "used_by": []
+    }
+  ]
+}

@@ -24,27 +24,52 @@ import {
   Collapsible,
   CollapsibleTrigger,
   CollapsibleContent,
-  cn
-} from 'igz-controls/nextGenComponents'
+  cn,
+  FOCUS_RING_CLASSES
+} from 'nextGenComponents'
 
-const CollapsibleSection = ({ title, defaultOpen = false, children, className = '' }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen)
+// `boxed` - a bordered box, `plain` - no box: a bold title and the content under it, e.g. a section of a form.
+// `keepMounted` - the collapsed content is hidden, not unmounted, e.g. form fields that keep validating their values.
+// `open` and `onOpenChange` make it controlled, e.g. kept open while a field in it is invalid
+const CollapsibleSection = ({
+  title,
+  defaultOpen = false,
+  children,
+  className = '',
+  keepMounted = false,
+  onOpenChange,
+  open,
+  variant = 'boxed'
+}) => {
+  const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(defaultOpen)
+  const isOpen = open ?? uncontrolledIsOpen
+  const isPlain = variant === 'plain'
 
-  const handleOpenChange = useCallback(open => {
-    setIsOpen(open)
-  }, [])
+  const handleOpenChange = useCallback(
+    nextOpen => {
+      setUncontrolledIsOpen(nextOpen)
+      onOpenChange?.(nextOpen)
+    },
+    [onOpenChange]
+  )
 
   return (
     <Collapsible
       open={isOpen}
       onOpenChange={handleOpenChange}
       className={cn(
-        'bg-background border border-igz-gray-light rounded overflow-hidden',
+        !isPlain && 'bg-background border border-igz-gray-light rounded overflow-hidden',
         className
       )}
     >
       <CollapsibleTrigger
-        className="flex items-center gap-0.5 w-full h-14 pl-2 text-left cursor-pointer hover:bg-igz-accent-hover"
+        className={cn(
+          'flex items-center gap-0.5 w-full text-left cursor-pointer',
+          isPlain
+            ? 'h-12 pl-0.5 bg-transparent border-0 rounded'
+            : 'h-14 pl-2 hover:bg-igz-accent-hover',
+          isPlain && FOCUS_RING_CLASSES
+        )}
         data-testid={`collapsible-trigger-${title}`}
       >
         <div className="flex items-center p-1 rounded-full shrink-0">
@@ -56,13 +81,22 @@ const CollapsibleSection = ({ title, defaultOpen = false, children, className = 
           />
         </div>
         <span
-          className={cn('text-body text-igz-primary', isOpen ? 'font-semibold' : 'font-normal')}
+          className={cn(
+            isPlain ? 'text-base font-bold' : 'text-body',
+            // after the size: `cn` takes `text-body` for a color, and the last color wins
+            'text-igz-primary',
+            !isPlain && (isOpen ? 'font-semibold' : 'font-normal')
+          )}
         >
           {title}
         </span>
       </CollapsibleTrigger>
-      <CollapsibleContent data-testid={`collapsible-content-${title}`}>
-        <div className="pl-6 pr-5 pb-6">{children}</div>
+      <CollapsibleContent
+        // Radix keeps a force-mounted content visible: closed, it is hidden here
+        {...(keepMounted && { forceMount: true, hidden: !isOpen })}
+        data-testid={`collapsible-content-${title}`}
+      >
+        <div className={isPlain ? 'pt-2' : 'pl-6 pr-5 pb-6'}>{children}</div>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -72,7 +106,11 @@ CollapsibleSection.propTypes = {
   children: PropTypes.node.isRequired,
   className: PropTypes.string,
   defaultOpen: PropTypes.bool,
-  title: PropTypes.string.isRequired
+  keepMounted: PropTypes.bool,
+  onOpenChange: PropTypes.func,
+  open: PropTypes.bool,
+  title: PropTypes.string.isRequired,
+  variant: PropTypes.oneOf(['boxed', 'plain'])
 }
 
 export default CollapsibleSection

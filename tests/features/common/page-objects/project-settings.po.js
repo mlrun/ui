@@ -196,5 +196,32 @@ export default {
     Add_Secret_Button: '[data-testid="secrets-add-btn"]',
     Secrets_Hint: '.settings__card-subtitle',
     Error_Message: '#overlay_container .notification__body'
+  },
+  // the nextGen Trusted issuers tab (ORIS mode): its parts by data-testid
+  trustedIssuersTab: {
+    Add_Issuer_Button: '[data-testid="trusted-issuers-tab"] [data-testid="add-trusted-issuer"]',
+    Row_Actions: '[data-testid="trusted-issuers-tab"] [data-testid^="row-action-"]',
+    Empty_State: '[data-testid="trusted-issuers-empty"]',
+    Issuers_Table: '[data-testid="trusted-issuers-table"]',
+    Issuer_Rows: '[data-testid="trusted-issuers-table"] [data-testid^="data-table-row-"]',
+    // in a row
+    Issuer_Name: '[data-testid="issuer-name"]',
+    Issuer_Url: '[data-testid="issuer-url"]',
+    Issuer_Audiences: '[data-testid="issuer-audiences"]',
+    Audience_Not_Set: '[data-testid="audience-not-set"]',
+    Issuer_Used_By: '[data-testid="issuer-used-by"]',
+    Issuer_Used_By_Loader: '[data-testid="issuer-used-by-loader"]',
+    getRowAction: action => `[data-testid="row-action-${action}"]`,
+    // the add / edit dialog
+    Issuer_Dialog: '[data-testid="trusted-issuer-dialog"]',
+    getDialogInput: field =>
+      `[data-testid="trusted-issuer-dialog"] [data-testid="${field}-form-input"]`,
+    Audiences_Input:
+      '[data-testid="trusted-issuer-dialog"] [data-testid="audiences-form-tags-input"]',
+    Advanced_Toggle:
+      '[data-testid="trusted-issuer-dialog"] [data-testid="collapsible-trigger-Advanced"]',
+    Save_Button: '[data-testid="trusted-issuer-dialog"] [data-testid="trusted-issuer-save"]',
+    Save_Error: '[data-testid="trusted-issuer-dialog"] [data-testid="trusted-issuer-save-error"]',
+    Confirm_Dialog: '[data-testid="confirm-dialog"]'
   }
 }

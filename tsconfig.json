@@ -27,6 +27,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/nextGenComponents/*"],
+      "nextGenComponents": ["src/nextGenComponents/index.ts"],
       "igz-controls/*": ["src/igz-controls/*"]
     }
   },

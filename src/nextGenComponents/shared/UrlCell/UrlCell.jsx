@@ -19,7 +19,7 @@ such restriction.
 */
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
-import { Tooltip, TooltipContent, TooltipTrigger } from 'igz-controls/nextGenComponents'
+import { Tooltip, TooltipContent, TooltipTrigger } from 'nextGenComponents'
 
 import UrlItem, { URL_ITEM_VARIANT } from '../UrlItem'
 import {
