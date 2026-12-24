@@ -26,7 +26,6 @@ import { waitForPageQuiet } from '../common-tools/element.js'
 import { navigateToPage } from '../common/actions/common.action.js'
 import {
   ORCA_DESIRED_STATES,
-  addLeaderProjectMembers,
   createLeaderProject,
   enableOrisMode,
   getLeaderProject,
@@ -34,6 +33,7 @@ import {
   recordLeaderPolicyReads,
   recordLeaderProjectUpdates,
   recordMlrunProjectSaves,
+  setLeaderProjectMembers,
   transferLeaderProjectOwner,
   verifyOrisApiProxy
 } from '../common/actions/oris.actions.js'
@@ -55,6 +55,9 @@ const parseMembers = cell =>
     .split(',')
     .map(member => member.trim())
     .filter(Boolean)
+
+const parseMembership = dataTable =>
+  Object.fromEntries(dataTable.rows().map(([role, members]) => [role, parseMembers(members)]))
 
 const getProjectUpdates = (world, project) =>
   (world.testContext.leaderUpdates ?? []).filter(update => update.project === project)
@@ -86,11 +89,15 @@ Given('the leader transfers {string} project to {string}', async function (proje
 
 // rows: | role | members |, the role is the leader's key (e.g. `viewer`), the members are comma-separated
 Given('the leader adds members to {string} project:', async function (project, dataTable) {
-  await addLeaderProjectMembers(
-    project,
-    Object.fromEntries(dataTable.rows().map(([role, members]) => [role, parseMembers(members)]))
-  )
+  await setLeaderProjectMembers(project, parseMembership(dataTable))
 })
+
+Given(
+  'the leader replaces the members of {string} project with:',
+  async function (project, dataTable) {
+    await setLeaderProjectMembers(project, parseMembership(dataTable), { override: true })
+  }
+)
 
 When('open the {string} tab of {string} project settings', async function (tab, project) {
   await navigateToPage(
@@ -252,9 +259,7 @@ Then('{string} project is owned by {string} on the leader', async function (proj
 
 // rows: | role | members |, the role is its display name (e.g. `Viewer`), the members are comma-separated
 Then('the members of {string} project on the leader are:', async function (project, dataTable) {
-  const expected = Object.fromEntries(
-    dataTable.rows().map(([role, members]) => [role, parseMembers(members)])
-  )
+  const expected = parseMembership(dataTable)
   const actual = await getLeaderProjectMembers(project)
 
   Object.entries(expected).forEach(([role, members]) => {

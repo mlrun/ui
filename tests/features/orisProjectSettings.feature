@@ -106,3 +106,46 @@ Feature: Project lifecycle and settings in ORIS mode
         Then the leader answers the policies request of "oris-viewer-project" project with 403
         And the project settings tabs are "General, Secrets"
         And no notification is shown
+
+    @MLORIS
+    @passive
+    @smoke @sanity
+    Scenario: MLORIS006 - Saving members does not overwrite members changed on the leader after the page loaded
+        * "oris-outdated-members-project" project is created on the leader by "admin"
+        * the leader adds members to "oris-outdated-members-project" project:
+            | role    | members    |
+            | viewer  | carol,erin |
+            | curator | dave       |
+        When open the "members" tab of "oris-outdated-members-project" project settings
+        And wait load page
+        Then "carol" member is shown with the "Viewer" role
+        # as in Vera: bob is added, carol becomes Editor, erin is removed
+        Given the leader replaces the members of "oris-outdated-members-project" project with:
+            | role    | members   |
+            | editor  | bob,carol |
+            | curator | dave      |
+        When remove "dave" member from project members
+        And apply the project members changes
+        Then verify if "Notification_Popup" popup dialog appears
+        Then "Notification_Popup" element on "Notification_Popup" should contain "Your changes were not saved because the project members were changed elsewhere. Review the refreshed list and try again." value
+        Then the members of "oris-outdated-members-project" project on the leader are:
+            | role    | members   |
+            | Owner   | admin     |
+            | Admin   |           |
+            | Editor  | bob,carol |
+            | Curator | dave      |
+            | Viewer  |           |
+        Then "bob" member is shown with the "Editor" role
+        Then "carol" member is shown with the "Editor" role
+        Then "dave" member is shown with the "Curator" role
+        Then "erin" member is not shown
+        When remove "dave" member from project members
+        And apply the project members changes
+        Then "dave" member is not shown
+        Then the members of "oris-outdated-members-project" project on the leader are:
+            | role    | members   |
+            | Owner   | admin     |
+            | Admin   |           |
+            | Editor  | bob,carol |
+            | Curator |           |
+            | Viewer  |           |

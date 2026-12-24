@@ -17,6 +17,8 @@ illegal under applicable law, and the grant of the foregoing license
 under the Apache 2.0 license is conditioned upon your compliance with
 such restriction.
 */
+import { isEmpty, union, xor } from 'lodash-es'
+
 import { ADMIN_ROLE, ALL_ROLES, EDITOR_ROLE, OWNER_ROLE, VIEWER_ROLE } from '../../constants'
 
 export const DELETE_MODIFICATION = 'delete'
@@ -58,6 +60,23 @@ export const buildProjectMembershipMF = (policies, members) => {
     })
 
   return membership
+}
+
+const isSameMembership = (membership, otherMembership) => {
+  const roles = union(Object.keys(membership), Object.keys(otherMembership))
+
+  return roles.every(role => isEmpty(xor(membership[role]?.values, otherMembership[role]?.values)))
+}
+
+const getMembership = policies => buildProjectMembershipMF(policies, [])
+
+export const isMembershipOutdated = (loadedPolicies, currentPolicies, membershipToSave) => {
+  const currentMembership = getMembership(currentPolicies)
+
+  return (
+    !isSameMembership(currentMembership, getMembership(loadedPolicies)) &&
+    !isSameMembership(currentMembership, membershipToSave)
+  )
 }
 
 export const getRoleOptions = (memberRole = '', allOption = false) => {
