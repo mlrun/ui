@@ -743,7 +743,8 @@ function registerOrcaMock(
     project.status = stored.status
     projects.projects[index] = project
 
-    res.send(project)
+    // res.json always answers application/json, so the request body is never rendered as HTML
+    res.json(project)
   }
 
   /* ====================== end ORIS project lifecycle (Orca) ====================== */
