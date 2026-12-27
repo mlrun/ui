@@ -256,66 +256,73 @@ const Projects = () => {
     }
   }
 
+  // The leader answers 202 before the new state is applied, so the list read right away can still
+  // hold the old state. Re-read it again once the tracked operation settles.
+  const changeStateAndRefresh = useCallback(
+    (project, status) =>
+      dispatch(changeProjectState({ project, status }))
+        .unwrap()
+        .then(response => {
+          fetchMinimalProjects()
+
+          trackProjectMutation(response, {
+            projectName: project.metadata.name,
+            dispatch,
+            onSettled: refreshProjectsInPlace
+          })
+        }),
+    [dispatch, fetchMinimalProjects, refreshProjectsInPlace]
+  )
+
   const handleArchiveProject = useCallback(
     function handleArchiveProject(project) {
-      dispatch(changeProjectState({ project, status: PROJECT_ARCHIVED_STATE }))
-        .unwrap()
-        .then(() => {
-          fetchMinimalProjects()
-        })
-        .catch(error => {
-          if (
-            handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
-              handleArchiveProject(project)
-            )
-          ) {
-            return
-          }
-
-          const customErrorMsg =
-            error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-              ? `You do not have permission to archive project ${project.metadata.name}`
-              : getOrcaErrorMessage(error) || `Failed to archive project ${project.metadata.name}`
-
-          showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+      changeStateAndRefresh(project, PROJECT_ARCHIVED_STATE).catch(error => {
+        if (
+          handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
             handleArchiveProject(project)
           )
-        })
+        ) {
+          return
+        }
+
+        const customErrorMsg =
+          error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
+            ? `You do not have permission to archive project ${project.metadata.name}`
+            : getOrcaErrorMessage(error) || `Failed to archive project ${project.metadata.name}`
+
+        showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+          handleArchiveProject(project)
+        )
+      })
       setConfirmData(null)
     },
-    [dispatch, fetchMinimalProjects]
+    [changeStateAndRefresh, dispatch]
   )
 
   const handleUnarchiveProject = useCallback(
     function handleUnarchiveProject(project) {
-      dispatch(changeProjectState({ project, status: PROJECT_ONLINE_STATUS }))
-        .unwrap()
-        .then(() => {
-          fetchMinimalProjects()
-        })
-        .catch(error => {
-          if (
-            handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
-              handleUnarchiveProject(project)
-            )
-          ) {
-            return
-          }
-
-          const customErrorMsg =
-            error.response?.status === NOTFOUND_ERROR_STATUS_CODE
-              ? `Failed to unarchive project ${project.metadata.name}. The project was not found.`
-              : error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-                ? `You do not have permission to unarchive project ${project.metadata.name}`
-                : getOrcaErrorMessage(error) ||
-                  `Failed to unarchive project ${project.metadata.name}`
-
-          showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+      changeStateAndRefresh(project, PROJECT_ONLINE_STATUS).catch(error => {
+        if (
+          handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
             handleUnarchiveProject(project)
           )
-        })
+        ) {
+          return
+        }
+
+        const customErrorMsg =
+          error.response?.status === NOTFOUND_ERROR_STATUS_CODE
+            ? `Failed to unarchive project ${project.metadata.name}. The project was not found.`
+            : error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
+              ? `You do not have permission to unarchive project ${project.metadata.name}`
+              : getOrcaErrorMessage(error) || `Failed to unarchive project ${project.metadata.name}`
+
+        showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+          handleUnarchiveProject(project)
+        )
+      })
     },
-    [dispatch, fetchMinimalProjects]
+    [changeStateAndRefresh, dispatch]
   )
 
   const convertToYaml = useCallback(
