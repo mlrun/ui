@@ -106,7 +106,8 @@ export const generateProjectActionsMenu = (
           className: 'danger',
           hidden:
             window.mlrunConfig?.nuclioMode === 'enabled' && project?.metadata?.name === 'default',
-          disabled: projectIsDeleting || projectIsTransitioning,
+          disabled:
+            projectIsDeleting || projectIsTransitioning || project?.metadata?.name === 'default',
           onClick: deleteProject
         }
       ]
@@ -185,7 +186,8 @@ export const handleDeleteProjectError = (
   } else {
     const customErrorMsg =
       error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-        ? `You do not have permission to delete the project ${projectName} `
+        ? getOrcaErrorMessage(error) ||
+          `You do not have permission to delete the project ${projectName} `
         : getOrcaErrorMessage(error) || `Failed to delete the project ${projectName}`
 
     showErrorNotification(dispatch, error, '', customErrorMsg, () =>

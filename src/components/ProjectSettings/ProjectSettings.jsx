@@ -486,6 +486,7 @@ const ProjectSettings = () => {
                   }}
                   className="delete-project-btn"
                   disabled={
+                    params.projectName === 'default' ||
                     (!frontendSpec?.ce?.version && !userIsProjectOwner) ||
                     projectStore.loading ||
                     projectStore.project.loading
