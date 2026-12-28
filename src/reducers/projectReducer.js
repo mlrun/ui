@@ -51,6 +51,21 @@ import { fetchNuclioFunctions } from './nuclioReducer'
  * Takes the fetched list as-is. A still-polling entry is left in `projectsInTransition` so the
  * card stays dimmed. A stored project that the leader has not listed yet is appended back.
  */
+const applyPendingProjectStates = (projects, pendingProjectStates) =>
+  projects.map(project => {
+    const pending = pendingProjectStates[project?.metadata?.name]
+
+    if (!pending) return project
+
+    if (pending.expiresAt <= Date.now()) {
+      delete pendingProjectStates[project.metadata.name]
+
+      return project
+    }
+
+    return { ...project, status: { ...project.status, state: pending.projectState } }
+  })
+
 const mergeIncomingProjects = (state, incomingProjects = []) => {
   if (!IS_MF_MODE) return incomingProjects
 
@@ -88,6 +103,7 @@ const mergeIncomingProjects = (state, incomingProjects = []) => {
 
 const initialState = {
   deletingProjects: {},
+  pendingProjectStates: {},
   projectsToDelete: [],
   error: null,
   jobsMonitoringData: {
@@ -502,6 +518,18 @@ const projectStoreSlice = createSlice({
         state.projects.push(project)
       }
     },
+    // The leader answers a state change with 202 before it is saved, so a list read right after it
+    // can still hold the old state. Hold the requested state locally until the operation settles
+    // (or `expiresAt` passes, in case it never reports), and apply it to every list read meanwhile.
+    setPendingProjectState(state, action) {
+      const { projectName, projectState, expiresAt } = action.payload
+
+      state.pendingProjectStates[projectName] = { projectState, expiresAt }
+      state.projects = applyPendingProjectStates(state.projects, state.pendingProjectStates)
+    },
+    clearPendingProjectState(state, action) {
+      delete state.pendingProjectStates[action.payload]
+    },
     removeProject(state, action) {
       const projectName = action.payload
 
@@ -657,10 +685,12 @@ const projectStoreSlice = createSlice({
       }
     })
     builder.addCase(fetchProjects.fulfilled, (state, action) => {
-      state.projects = mergeIncomingProjects(state, action.payload)
+      const incomingProjects = applyPendingProjectStates(action.payload, state.pendingProjectStates)
+
+      state.projects = mergeIncomingProjects(state, incomingProjects)
       state.loading = false
       state.error = null
-      state.projectsNames.data = action.payload
+      state.projectsNames.data = incomingProjects
         .filter(project => project.status.state === PROJECT_ONLINE_STATUS)
         .map(project => project.metadata.name)
     })
@@ -721,6 +751,8 @@ export const {
   setProjectTransition,
   setAccessibleProjectsMap,
   upsertProject,
+  setPendingProjectState,
+  clearPendingProjectState,
   removeProject
 } = projectStoreSlice.actions
 

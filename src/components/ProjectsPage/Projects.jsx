@@ -70,12 +70,16 @@ import {
   removeNewProjectError,
   removeProjects,
   setDeletingProjects,
-  upsertProject
+  upsertProject,
+  setPendingProjectState,
+  clearPendingProjectState
 } from '../../reducers/projectReducer'
 import { fetchAllNuclioFunctions } from '../../reducers/nuclioReducer'
 import { parseProjects } from '../../utils/parseProjects'
 
 const PROJECTS_LIST_POLL_INTERVAL = 60 * 1000
+
+const PENDING_PROJECT_STATE_TTL = 30 * 1000
 
 const Projects = () => {
   const [actionsMenu, setActionsMenu] = useState({})
@@ -257,19 +261,36 @@ const Projects = () => {
   }
 
   // The leader answers 202 before the new state is applied, so the list read right away can still
-  // hold the old state. Re-read it again once the tracked operation settles.
+  // hold the old state. Hold the requested state locally so that read cannot move the card back,
+  // and re-read the list once the tracked operation settles.
   const changeStateAndRefresh = useCallback(
     (project, status) =>
       dispatch(changeProjectState({ project, status }))
         .unwrap()
         .then(response => {
+          const projectName = project.metadata.name
+
+          dispatch(
+            setPendingProjectState({
+              projectName,
+              projectState: status,
+              expiresAt: Date.now() + PENDING_PROJECT_STATE_TTL
+            })
+          )
           fetchMinimalProjects()
 
-          trackProjectMutation(response, {
-            projectName: project.metadata.name,
+          const isTracked = trackProjectMutation(response, {
+            projectName,
             dispatch,
-            onSettled: refreshProjectsInPlace
+            onSettled: () => {
+              dispatch(clearPendingProjectState(projectName))
+              refreshProjectsInPlace()
+            }
           })
+
+          if (!isTracked) {
+            dispatch(clearPendingProjectState(projectName))
+          }
         }),
     [dispatch, fetchMinimalProjects, refreshProjectsInPlace]
   )

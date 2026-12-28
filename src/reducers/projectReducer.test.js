@@ -21,10 +21,12 @@ import orcaProjectsApi from '../api/projects-orca-api'
 import projectsApi from '../api/projects-api'
 import projectReducer, {
   changeProjectState,
+  clearPendingProjectState,
   createNewProject,
   editProject,
   fetchProjects,
   removeProject,
+  setPendingProjectState,
   setProjectTransition,
   upsertProject
 } from './projectReducer'
@@ -68,6 +70,7 @@ const makeState = (overrides = {}) => ({
   loading: false,
   projects: [],
   projectsInTransition: {},
+  pendingProjectStates: {},
   projectsNames: { data: [], error: null, loading: false },
   ...overrides
 })
@@ -617,6 +620,64 @@ describe('projectReducer', () => {
       mfMode.enabled = false
 
       expect(await runWithError(orcaError(412, 'project is being deleted'))).toBe('Request failed')
+    })
+  })
+
+  // ── pending project state ───────────────────────────────────────────────────
+
+  describe('pending project state', () => {
+    const pending = (projectState, expiresAt = Date.now() + 60000) =>
+      setPendingProjectState({ projectName: 'my-project', projectState, expiresAt })
+
+    it('moves the stored project to the requested state right away', () => {
+      const state = projectReducer(
+        makeState({ projects: [makeProject('my-project', { state: 'online' })] }),
+        pending('archived')
+      )
+
+      expect(state.projects[0].status.state).toBe('archived')
+    })
+
+    it('keeps the requested state when a stale list read arrives', () => {
+      let state = projectReducer(
+        makeState({ projects: [makeProject('my-project', { state: 'online' })] }),
+        pending('archived')
+      )
+
+      state = projectReducer(
+        state,
+        fulfilledAction([makeProject('my-project', { state: 'online' })])
+      )
+
+      expect(state.projects[0].status.state).toBe('archived')
+      expect(state.projectsNames.data).not.toContain('my-project')
+    })
+
+    it('shows the real state once the pending state is cleared', () => {
+      let state = projectReducer(
+        makeState({ projects: [makeProject('my-project', { state: 'online' })] }),
+        pending('archived')
+      )
+
+      state = projectReducer(state, clearPendingProjectState('my-project'))
+      state = projectReducer(
+        state,
+        fulfilledAction([makeProject('my-project', { state: 'online' })])
+      )
+
+      expect(state.projects[0].status.state).toBe('online')
+    })
+
+    it('ignores and drops an expired pending state', () => {
+      const state = projectReducer(
+        makeState({
+          pendingProjectStates: { 'my-project': { projectState: 'archived', expiresAt: 1 } }
+        }),
+        fulfilledAction([makeProject('my-project', { state: 'online' })])
+      )
+
+      expect(state.projects[0].status.state).toBe('online')
+      expect(state.pendingProjectStates).toEqual({})
     })
   })
 })
