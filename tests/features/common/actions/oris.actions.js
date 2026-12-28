@@ -96,19 +96,20 @@ export const transferLeaderProjectOwner = async (name, owner) => {
   expectStatus(response, 200, `Transferring the "${name}" project to "${owner}"`)
 }
 
-// `membership` - member ids by the leader's role key (e.g. `viewer`), added to the roles they already have
-export const addLeaderProjectMembers = async (name, membership) => {
+// `membership` - member ids by the leader's role key (e.g. `viewer`). They are added to the roles they already have, or
+// with `override` replace the members of every role except Owner.
+export const setLeaderProjectMembers = async (name, membership, { override = false } = {}) => {
   const response = await orisHttpClient.put(
     `${ORIS_API_URL}/authorization/projects/${name}/roles`,
     {
       membership: Object.fromEntries(
         Object.entries(membership).map(([role, values]) => [role, { values }])
       ),
-      override: false
+      override
     }
   )
 
-  expectStatus(response, 200, `Adding members to the "${name}" project`)
+  expectStatus(response, 200, `Setting the members of the "${name}" project`)
 }
 
 // member ids by role display name (e.g. `Viewer`)
