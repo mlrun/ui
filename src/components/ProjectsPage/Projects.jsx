@@ -279,6 +279,18 @@ const Projects = () => {
           )
           fetchMinimalProjects()
 
+          // If the operation never reports, the pending state expires on its own; read the list
+          // then so the page shows the server's state without waiting for the next interval read.
+          setTimeout(() => {
+            dispatch(
+              fetchProjects({
+                params: { format: 'minimal' },
+                silent: true,
+                showNotification: false
+              })
+            )
+          }, PENDING_PROJECT_STATE_TTL + 1000)
+
           const isTracked = trackProjectMutation(response, {
             projectName,
             dispatch,
