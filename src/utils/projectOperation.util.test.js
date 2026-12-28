@@ -486,6 +486,34 @@ describe('projectOperation.util', () => {
       expect(showErrorNotification).not.toHaveBeenCalled()
     })
 
+    it('reports a succeeded archive/unarchive so the project list can be re-read', async () => {
+      // The 202 for archive/unarchive arrives before the new state is saved, so the list read made
+      // right after it can be stale. The page re-reads the list from `onSettled` to correct that.
+      orcaProjectsApi.getActionExecutions.mockResolvedValue({
+        data: { items: [{ status: { state: 'succeeded' } }] }
+      })
+      const dispatch = vi.fn()
+      const onSettled = vi.fn()
+
+      const tracked = trackProjectMutation(
+        { data: { status: { opId: 'op-1' } } },
+        { dispatch, projectName: 'my-project', onSettled }
+      )
+
+      expect(tracked).toBe(true)
+
+      await vi.waitFor(() => expect(onSettled).toHaveBeenCalledWith('succeeded'))
+
+      expect(onSettled).toHaveBeenCalledTimes(1)
+      expect(orcaProjectsApi.getActionExecutions).toHaveBeenCalledWith(
+        expect.objectContaining({ correlationId: 'op-1' })
+      )
+      expect(dispatch).not.toHaveBeenCalledWith({ type: 'removeProject', payload: 'my-project' })
+      expect(dispatch).not.toHaveBeenCalledWith(
+        transitionAction({ projectName: 'my-project', hasSyncIssue: true })
+      )
+    })
+
     it('returns false and dispatches nothing in CE mode', () => {
       mfMode.enabled = false
       const dispatch = vi.fn()

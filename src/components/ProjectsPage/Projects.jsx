@@ -70,12 +70,16 @@ import {
   removeNewProjectError,
   removeProjects,
   setDeletingProjects,
-  upsertProject
+  upsertProject,
+  setPendingProjectState,
+  clearPendingProjectState
 } from '../../reducers/projectReducer'
 import { fetchAllNuclioFunctions } from '../../reducers/nuclioReducer'
 import { parseProjects } from '../../utils/parseProjects'
 
 const PROJECTS_LIST_POLL_INTERVAL = 60 * 1000
+
+const PENDING_PROJECT_STATE_TTL = 30 * 1000
 
 const Projects = () => {
   const [actionsMenu, setActionsMenu] = useState({})
@@ -256,66 +260,102 @@ const Projects = () => {
     }
   }
 
+  // The leader answers 202 before the new state is applied, so the list read right away can still
+  // hold the old state. Hold the requested state locally so that read cannot move the card back,
+  // and re-read the list once the tracked operation settles.
+  const changeStateAndRefresh = useCallback(
+    (project, status) =>
+      dispatch(changeProjectState({ project, status }))
+        .unwrap()
+        .then(response => {
+          const projectName = project.metadata.name
+
+          dispatch(
+            setPendingProjectState({
+              projectName,
+              projectState: status,
+              expiresAt: Date.now() + PENDING_PROJECT_STATE_TTL
+            })
+          )
+          fetchMinimalProjects()
+
+          // If the operation never reports, the pending state expires on its own; read the list
+          // then so the page shows the server's state without waiting for the next interval read.
+          setTimeout(() => {
+            dispatch(
+              fetchProjects({
+                params: { format: 'minimal' },
+                silent: true,
+                showNotification: false
+              })
+            )
+          }, PENDING_PROJECT_STATE_TTL + 1000)
+
+          const isTracked = trackProjectMutation(response, {
+            projectName,
+            dispatch,
+            onSettled: () => {
+              dispatch(clearPendingProjectState(projectName))
+              refreshProjectsInPlace()
+            }
+          })
+
+          if (!isTracked) {
+            dispatch(clearPendingProjectState(projectName))
+          }
+        }),
+    [dispatch, fetchMinimalProjects, refreshProjectsInPlace]
+  )
+
   const handleArchiveProject = useCallback(
     function handleArchiveProject(project) {
-      dispatch(changeProjectState({ project, status: PROJECT_ARCHIVED_STATE }))
-        .unwrap()
-        .then(() => {
-          fetchMinimalProjects()
-        })
-        .catch(error => {
-          if (
-            handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
-              handleArchiveProject(project)
-            )
-          ) {
-            return
-          }
-
-          const customErrorMsg =
-            error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-              ? `You do not have permission to archive project ${project.metadata.name}`
-              : getOrcaErrorMessage(error) || `Failed to archive project ${project.metadata.name}`
-
-          showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+      changeStateAndRefresh(project, PROJECT_ARCHIVED_STATE).catch(error => {
+        if (
+          handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
             handleArchiveProject(project)
           )
-        })
+        ) {
+          return
+        }
+
+        const customErrorMsg =
+          error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
+            ? `You do not have permission to archive project ${project.metadata.name}`
+            : getOrcaErrorMessage(error) || `Failed to archive project ${project.metadata.name}`
+
+        showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+          handleArchiveProject(project)
+        )
+      })
       setConfirmData(null)
     },
-    [dispatch, fetchMinimalProjects]
+    [changeStateAndRefresh, dispatch]
   )
 
   const handleUnarchiveProject = useCallback(
     function handleUnarchiveProject(project) {
-      dispatch(changeProjectState({ project, status: PROJECT_ONLINE_STATUS }))
-        .unwrap()
-        .then(() => {
-          fetchMinimalProjects()
-        })
-        .catch(error => {
-          if (
-            handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
-              handleUnarchiveProject(project)
-            )
-          ) {
-            return
-          }
-
-          const customErrorMsg =
-            error.response?.status === NOTFOUND_ERROR_STATUS_CODE
-              ? `Failed to unarchive project ${project.metadata.name}. The project was not found.`
-              : error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
-                ? `You do not have permission to unarchive project ${project.metadata.name}`
-                : getOrcaErrorMessage(error) ||
-                  `Failed to unarchive project ${project.metadata.name}`
-
-          showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+      changeStateAndRefresh(project, PROJECT_ONLINE_STATUS).catch(error => {
+        if (
+          handleProjectOperationConflict(error, project.metadata.name, dispatch, () =>
             handleUnarchiveProject(project)
           )
-        })
+        ) {
+          return
+        }
+
+        const customErrorMsg =
+          error.response?.status === NOTFOUND_ERROR_STATUS_CODE
+            ? `Failed to unarchive project ${project.metadata.name}. The project was not found.`
+            : error.response?.status === FORBIDDEN_ERROR_STATUS_CODE
+              ? `You do not have permission to unarchive project ${project.metadata.name}`
+              : getOrcaErrorMessage(error) || `Failed to unarchive project ${project.metadata.name}`
+
+        showErrorNotification(dispatch, error, '', customErrorMsg, () =>
+          handleUnarchiveProject(project)
+        )
+      })
     },
-    [dispatch, fetchMinimalProjects]
+    [changeStateAndRefresh, dispatch]
   )
 
   const convertToYaml = useCallback(
